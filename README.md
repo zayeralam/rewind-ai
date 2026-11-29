@@ -58,6 +58,8 @@ Run IDs and measured latencies vary between executions; the output above is a ca
 
 ## Architecture
 
+![rewind-ai architecture data flow](assets/architecture.svg)
+
 ```text
  Python agent
      |  @trace / @tool / wrap_llm
@@ -115,6 +117,8 @@ rewind replay <RUN_ID> --fork-step 2 --override "{\"fixed\":true}" --cmd "python
 Use the `rewind` executable from `target/release` after `cargo build --release`, or run it through Cargo as shown above.
 
 ## Latency targets
+
+![rewind-ai replay overhead benchmark](assets/benchmarks.svg)
 
 These are regression-test ceilings, not hardware-independent service guarantees. Measure on the target machine with the same workload before making production latency claims.
 

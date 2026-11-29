@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="500" viewBox="0 0 1100 500" role="img" aria-labelledby="title description">
+  <title id="title">rewind-ai architecture and replay data flow</title>
+  <desc id="description">Animated data flows from a Python agent through PyO3 to the Rust engine and SQLite WAL. A replay cache hit bypasses the normal flow and returns to Python in under half a millisecond.</desc>
+  <defs>
+    <linearGradient id="replay-flow" x1="0" x2="1">
+      <stop offset="0" stop-color="#f85149"/>
+      <stop offset=".48" stop-color="#d29922"/>
+      <stop offset="1" stop-color="#3fb950"/>
+    </linearGradient>
+    <filter id="glow-cyan" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow-green" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <marker id="arrow-cyan" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#39d0d8"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#3fb950"/>
+    </marker>
+    <marker id="arrow-replay" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#3fb950"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .bg { fill: #0d1117; stroke: #30363d; }
+    .node { fill: #161b22; stroke: #30363d; stroke-width: 1.5; }
+    .node-python { stroke: #39d0d8; }
+    .node-ffi { stroke: #58a6ff; }
+    .node-rust { stroke: #3fb950; }
+    .node-wal { stroke: #3fb950; }
+    .main-flow { fill: none; stroke: #39d0d8; stroke-width: 2; stroke-dasharray: 8 8; marker-end: url(#arrow-cyan); animation: dash 1.2s linear infinite; }
+    .flow-green { stroke: #3fb950; marker-end: url(#arrow-green); }
+    .packet { r: 4; fill: #79f2e6; filter: url(#glow-cyan); }
+    .packet-one { animation: packet-flow .9s linear infinite; }
+    .packet-two { fill: #7ee787; filter: url(#glow-green); animation: packet-flow .9s linear .3s infinite; }
+    .packet-three { fill: #7ee787; filter: url(#glow-green); animation: packet-flow .9s linear .6s infinite; }
+    .replay-path { fill: none; stroke: url(#replay-flow); stroke-width: 3; stroke-dasharray: 10 8; marker-end: url(#arrow-replay); animation: replay-dash 1.5s linear infinite, pulse 2.4s ease-in-out infinite; }
+    .badge { fill: #161b22; stroke: #3fb950; stroke-width: 1.5; animation: badge-glow 2.4s ease-in-out infinite; }
+    .label { fill: #f0f6fc; font-size: 16px; font-weight: 600; }
+    .sub { fill: #8b949e; font-size: 12px; }
+    .cyan { fill: #79c0ff; }
+    .green { fill: #7ee787; }
+    .replay-label { fill: #f0f6fc; font-size: 14px; font-weight: 700; }
+    .replay-note { fill: #8b949e; font-size: 11px; }
+    .step { fill: #8b949e; font-size: 11px; letter-spacing: 1px; }
+    @keyframes dash { to { stroke-dashoffset: -32; } }
+    @keyframes replay-dash { to { stroke-dashoffset: 36; } }
+    @keyframes packet-flow {
+      0% { transform: translateX(0); opacity: 0; }
+      12%, 76% { opacity: 1; }
+      100% { transform: translateX(42px); opacity: 0; }
+    }
+    @keyframes pulse { 50% { opacity: .58; } }
+    @keyframes badge-glow { 50% { stroke: #7ee787; filter: drop-shadow(0 0 7px #3fb950); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+
+  <rect x="1" y="1" width="1098" height="498" rx="14" class="bg"/>
+  <text x="34" y="44" class="step">LIVE EXECUTION FLOW</text>
+
+  <path d="M245 190H287" class="main-flow"/>
+  <path d="M493 190H535" class="main-flow flow-green"/>
+  <path d="M741 190H783" class="main-flow flow-green"/>
+  <circle cx="245" cy="190" class="packet packet-one"/>
+  <circle cx="493" cy="190" class="packet packet-two"/>
+  <circle cx="741" cy="190" class="packet packet-three"/>
+
+  <rect x="39" y="124" width="206" height="132" rx="12" class="node node-python"/>
+  <circle cx="69" cy="158" r="13" fill="#1f6feb" opacity=".22"/>
+  <path d="M62 158h14m-7-7v14" stroke="#79c0ff" stroke-width="2" stroke-linecap="round"/>
+  <text x="59" y="194" class="label">Python Agent</text>
+  <text x="59" y="220" class="sub">@trace · @tool</text>
+  <text x="59" y="240" class="sub cyan">record / replay</text>
+
+  <rect x="287" y="124" width="206" height="132" rx="12" class="node node-ffi"/>
+  <circle cx="317" cy="158" r="13" fill="#1f6feb" opacity=".22"/>
+  <path d="M311 153l-5 5 5 5m12-10 5 5-5 5m-4-13-4 16" fill="none" stroke="#79c0ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="307" y="194" class="label">PyO3 FFI</text>
+  <text x="307" y="220" class="sub">Typed Rust boundary</text>
+  <text x="307" y="240" class="sub cyan">low-copy handoff</text>
+
+  <rect x="535" y="124" width="206" height="132" rx="12" class="node node-rust"/>
+  <circle cx="565" cy="158" r="13" fill="#238636" opacity=".28"/>
+  <path d="M559 152h12v12h-12zM562 155h6m-6 3h6m-6 3h4" fill="none" stroke="#7ee787" stroke-width="1.4"/>
+  <text x="555" y="194" class="label">Rust Core Engine</text>
+  <text x="555" y="220" class="sub">Deterministic replay</text>
+  <text x="555" y="240" class="sub green">Guardrail checks</text>
+
+  <rect x="783" y="124" width="278" height="132" rx="12" class="node node-wal"/>
+  <circle cx="813" cy="158" r="13" fill="#238636" opacity=".28"/>
+  <ellipse cx="813" cy="154" rx="7" ry="3" fill="none" stroke="#7ee787" stroke-width="1.4"/>
+  <path d="M806 154v9c0 4 14 4 14 0v-9m-14 4c0 4 14 4 14 0" fill="none" stroke="#7ee787" stroke-width="1.4"/>
+  <text x="803" y="194" class="label">SQLite WAL Storage</text>
+  <text x="803" y="220" class="sub">Durable event log</text>
+  <text x="803" y="240" class="sub green">Batched background writes</text>
+
+  <path d="M638 257V339Q638 353 624 353H142Q128 353 128 339V258" class="replay-path"/>
+  <rect x="316" y="328" width="260" height="48" rx="10" class="badge"/>
+  <text x="446" y="349" text-anchor="middle" class="replay-label">REPLAY CACHE HIT</text>
+  <text x="446" y="366" text-anchor="middle" class="replay-note">&lt;0.5ms · zero network I/O</text>
+  <text x="34" y="454" class="sub">Replay short-circuits the provider path and returns a hash-matched cached response.</text>
+</svg>

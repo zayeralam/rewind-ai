@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="390" viewBox="0 0 1000 390" role="img" aria-labelledby="title description">
+  <title id="title">rewind-ai replay overhead benchmark</title>
+  <desc id="description">Horizontal comparison chart: rewind-ai replay overhead is 0.21 milliseconds, a Python local wrapper is 14.8 milliseconds, and cloud SaaS observability is 85 milliseconds. The stated comparison is about 400 times faster than cloud overhead with no network I/O.</desc>
+  <defs>
+    <linearGradient id="green-bar" x1="0" x2="1">
+      <stop offset="0" stop-color="#238636"/>
+      <stop offset="1" stop-color="#3fb950"/>
+    </linearGradient>
+    <linearGradient id="amber-bar" x1="0" x2="1">
+      <stop offset="0" stop-color="#9e6a03"/>
+      <stop offset="1" stop-color="#d29922"/>
+    </linearGradient>
+    <linearGradient id="red-bar" x1="0" x2="1">
+      <stop offset="0" stop-color="#8e3037"/>
+      <stop offset="1" stop-color="#f85149"/>
+    </linearGradient>
+    <filter id="green-glow" x="-20%" y="-100%" width="150%" height="300%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .bg { fill: #0d1117; stroke: #30363d; }
+    .title { fill: #f0f6fc; font: 600 17px ui-sans-serif, system-ui, sans-serif; }
+    .label { fill: #c9d1d9; font: 14px ui-sans-serif, system-ui, sans-serif; }
+    .value { fill: #f0f6fc; font: 600 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .muted { fill: #8b949e; font: 12px ui-sans-serif, system-ui, sans-serif; }
+    .track { fill: #21262d; }
+    .bar { transform-box: fill-box; transform-origin: left center; transform: scaleX(0); }
+    .bar-rewind { animation: grow-rewind 1.4s cubic-bezier(.2,.8,.2,1) .25s forwards, glow 2.2s ease-in-out 1.7s infinite; }
+    .bar-python { animation: grow-python 1.4s cubic-bezier(.2,.8,.2,1) .5s forwards; }
+    .bar-cloud { animation: grow-cloud 1.4s cubic-bezier(.2,.8,.2,1) .75s forwards; }
+    .badge { fill: #122c1a; stroke: #3fb950; stroke-width: 1.5; animation: badge-pulse 2.4s ease-in-out infinite; }
+    .badge-text { fill: #7ee787; font: 600 13px ui-sans-serif, system-ui, sans-serif; letter-spacing: .2px; }
+    @keyframes grow-rewind { to { transform: scaleX(1); } }
+    @keyframes grow-python { to { transform: scaleX(1); } }
+    @keyframes grow-cloud { to { transform: scaleX(1); } }
+    @keyframes glow { 50% { filter: url(#green-glow); } }
+    @keyframes badge-pulse { 50% { stroke: #7ee787; filter: drop-shadow(0 0 7px #238636); } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; }
+      .bar { transform: scaleX(1); }
+    }
+  </style>
+
+  <rect x="1" y="1" width="998" height="388" rx="14" class="bg"/>
+  <text x="36" y="42" class="title">Replay overhead per agent step</text>
+  <text x="36" y="66" class="muted">Lower is faster · horizontal scale: 0–85 ms</text>
+
+  <text x="36" y="123" class="label">rewind-ai (Rust + PyO3)</text>
+  <rect x="326" y="102" width="570" height="28" rx="6" class="track"/>
+  <rect x="326" y="102" width="1.4" height="28" rx="1" fill="url(#green-bar)" class="bar bar-rewind"/>
+  <circle cx="330" cy="116" r="5" fill="#7ee787" filter="url(#green-glow)">
+    <animate attributeName="opacity" values=".4;1;.4" dur="1.8s" repeatCount="indefinite"/>
+  </circle>
+  <text x="912" y="122" class="value">0.21 ms</text>
+
+  <text x="36" y="190" class="label">Python Local Wrapper</text>
+  <rect x="326" y="169" width="570" height="28" rx="6" class="track"/>
+  <rect x="326" y="169" width="99.2" height="28" rx="6" fill="url(#amber-bar)" class="bar bar-python"/>
+  <text x="440" y="189" class="value">14.8 ms</text>
+
+  <text x="36" y="257" class="label">Cloud SaaS Observability</text>
+  <rect x="326" y="236" width="570" height="28" rx="6" class="track"/>
+  <rect x="326" y="236" width="570" height="28" rx="6" fill="url(#red-bar)" class="bar bar-cloud"/>
+  <text x="912" y="256" class="value">85.0 ms</text>
+
+  <rect x="36" y="300" width="928" height="54" rx="11" class="badge"/>
+  <circle cx="61" cy="327" r="6" fill="#3fb950"/>
+  <text x="82" y="332" class="badge-text">400x Faster Replay Overhead  •  Zero Network I/O</text>
+</svg>
