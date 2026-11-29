@@ -100,8 +100,9 @@ fn run(cli: Cli) -> Result<Option<ExitCode>, Box<dyn Error>> {
                 );
             }
 
-            let mut command = shell_command(&cmd);
-            let status = command
+            let (program, arguments) = parse_command(&cmd)?;
+            let status = Command::new(program)
+                .args(arguments)
                 .env("REWIND_MODE", "REPLAY")
                 .env("REWIND_RUN_ID", run_id)
                 .env("REWIND_FORK_STEP", fork_step.to_string())
@@ -130,19 +131,75 @@ fn database_path() -> Result<std::path::PathBuf, std::io::Error> {
     }
 }
 
-fn shell_command(command: &str) -> Command {
-    #[cfg(windows)]
+fn parse_command(command: &str) -> Result<(String, Vec<String>), String> {
+    if command
+        .chars()
+        .any(|character| ";|&`$()<>".contains(character) || character.is_control())
     {
-        let mut shell = Command::new("cmd");
-        shell.arg("/C").arg(command);
-        shell
+        return Err(
+            "--cmd must not contain shell operators, substitutions, or control characters"
+                .to_owned(),
+        );
     }
-    #[cfg(not(windows))]
-    {
-        let mut shell = Command::new("sh");
-        shell.arg("-c").arg(command);
-        shell
+
+    let mut tokens = Vec::new();
+    let mut token = String::new();
+    let mut quote = None;
+    let mut token_started = false;
+    let mut characters = command.chars().peekable();
+    while let Some(character) = characters.next() {
+        match (quote, character) {
+            (Some(current_quote), value) if value == current_quote => quote = None,
+            (Some(_), '\\') if quote == Some('"') => {
+                if characters
+                    .peek()
+                    .is_some_and(|next| matches!(*next, '"' | '\\'))
+                {
+                    token.push(characters.next().unwrap());
+                } else {
+                    token.push('\\');
+                }
+            }
+            (Some(_), value) => token.push(value),
+            (None, '\'' | '"') => {
+                quote = Some(character);
+                token_started = true;
+            }
+            (None, '\\') => {
+                if characters
+                    .peek()
+                    .is_some_and(|next| next.is_whitespace() || matches!(*next, '\'' | '"' | '\\'))
+                {
+                    token.push(characters.next().unwrap());
+                } else {
+                    token.push('\\');
+                }
+                token_started = true;
+            }
+            (None, value) if value.is_whitespace() => {
+                if token_started {
+                    tokens.push(std::mem::take(&mut token));
+                    token_started = false;
+                }
+            }
+            (None, value) => {
+                token.push(value);
+                token_started = true;
+            }
+        }
     }
+    if quote.is_some() {
+        return Err("--cmd contains an unterminated quoted argument".to_owned());
+    }
+    if token_started {
+        tokens.push(token);
+    }
+    if tokens.is_empty() || tokens[0].is_empty() {
+        return Err("--cmd must contain an executable".to_owned());
+    }
+    let mut tokens = tokens.into_iter();
+    let program = tokens.next().expect("non-empty token list was checked");
+    Ok((program, tokens.collect()))
 }
 
 fn print_events(events: &[TraceEvent], run_id: &str) {
@@ -199,7 +256,7 @@ fn format_latency(microseconds: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_latency, truncate};
+    use super::{format_latency, parse_command, truncate};
 
     #[test]
     fn truncation_respects_unicode_character_boundaries() {
@@ -212,5 +269,24 @@ mod tests {
     fn latency_uses_readable_units() {
         assert_eq!(format_latency(999), "999 us");
         assert_eq!(format_latency(1_250), "1.25 ms");
+    }
+
+    #[test]
+    fn command_parser_preserves_quoted_arguments_without_shell_interpretation() {
+        assert_eq!(
+            parse_command(r#"python "examples/my agent.py" --name 'Ada Lovelace'"#).unwrap(),
+            (
+                "python".to_owned(),
+                vec![
+                    "examples/my agent.py".to_owned(),
+                    "--name".to_owned(),
+                    "Ada Lovelace".to_owned()
+                ]
+            )
+        );
+        assert!(parse_command("python agent.py; whoami").is_err());
+        assert!(parse_command("python $(whoami)").is_err());
+        assert!(parse_command("python agent.py && echo done").is_err());
+        assert!(parse_command(r#"python "unterminated"#).is_err());
     }
 }

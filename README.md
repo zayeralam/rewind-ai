@@ -78,7 +78,9 @@ Run IDs and measured latencies vary between executions; the output above is a ca
                 agent process (REPLAY env)
 ```
 
-Events are appended asynchronously to a dedicated SQLite writer. Replay loads the selected run's response events into memory, checks deterministic step hashes before making a provider call, and switches to live execution at the requested fork.
+Events are appended asynchronously to a dedicated SQLite writer. Replay loads the selected run's LLM responses and tool results into memory, checks deterministic step hashes before provider or tool execution, and switches to live execution at the requested fork.
+
+LLM spend is charged atomically after each live response and checked before the next provider call. Provider-reported USD cost is preferred; otherwise reported token usage is priced using the built-in model rates, with a deterministic UTF-8 token estimate and a $1-per-million-token fallback for unlisted models. The fallback is an accounting estimate, not a provider invoice.
 
 ## Quickstart
 
@@ -112,7 +114,7 @@ rewind inspect <RUN_ID>
 rewind replay <RUN_ID> --fork-step 2 --override "{\"fixed\":true}" --cmd "python agent.py"
 ```
 
-`list` summarizes run IDs, step counts, total latency, cost, and status. `inspect` prints ordered steps, hashes, latencies, and shortened payloads. Replay launches the command through the platform shell and returns its exit code.
+`list` summarizes run IDs, step counts, total latency, cost, and status. `inspect` prints ordered steps, hashes, latencies, and shortened payloads. Replay parses `--cmd` into an executable and arguments, rejects shell operators and substitutions, launches it directly without a shell, and returns its exit code.
 
 Use the `rewind` executable from `target/release` after `cargo build --release`, or run it through Cargo as shown above.
 
@@ -124,7 +126,7 @@ These are regression-test ceilings, not hardware-independent service guarantees.
 
 | Path | Regression ceiling | Measurement |
 |---|---:|---|
-| Rust guardrail evaluation | < 100 µs average | 500 repeated allow-listed checks |
+| Rust guardrail evaluation | < 1 ms average | 500 repeated filesystem-canonicalized allow-list checks |
 | Python replay interception | < 0.5 ms | Mocked synchronous call, including hash and WAL-loaded lookup |
 | WAL append | asynchronous enqueue | Background batched SQLite writer |
 

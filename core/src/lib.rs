@@ -100,6 +100,11 @@ impl PyRewindEngine {
         self.next_step_index.fetch_add(1, Ordering::Relaxed)
     }
 
+    fn advance_step_index(&self, next_step_index: u64) {
+        self.next_step_index
+            .fetch_max(next_step_index, Ordering::Relaxed);
+    }
+
     fn record_event(
         &self,
         step_index: u64,
@@ -109,6 +114,11 @@ impl PyRewindEngine {
         latency_us: u64,
         cost_usd: f64,
     ) -> PyResult<()> {
+        if !cost_usd.is_finite() || cost_usd < 0.0 {
+            return Err(PyValueError::new_err(
+                "event cost must be finite and non-negative",
+            ));
+        }
         let kind = match kind {
             "llm_request" => models::StepKind::LlmRequest,
             "llm_response" => models::StepKind::LlmResponse,
@@ -145,6 +155,18 @@ impl PyRewindEngine {
             .map_err(|error| PyRuntimeError::new_err(error.to_string()))
     }
 
+    fn check_tool_replay(&self, step_index: u64, step_hash: &str) -> PyResult<Option<String>> {
+        self.engine
+            .intercept_tool_call(step_index, step_hash)
+            .map_err(|error| PyRuntimeError::new_err(error.to_string()))
+    }
+
+    fn check_budget(&self) -> PyResult<()> {
+        self.engine
+            .check_budget()
+            .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
     fn check_guardrail(&self, tool_name: &str, args_json: &str) -> PyResult<bool> {
         self.engine
             .evaluate_tool_call(tool_name, args_json)
@@ -159,13 +181,9 @@ impl PyRewindEngine {
     }
 
     fn set_max_budget_usd(&mut self, max_budget_usd: f64) -> PyResult<()> {
-        if !max_budget_usd.is_finite() || max_budget_usd < 0.0 {
-            return Err(PyValueError::new_err(
-                "max_budget_usd must be finite and non-negative",
-            ));
-        }
-        self.engine.guardrail_policy.max_budget_usd = max_budget_usd;
-        Ok(())
+        self.engine
+            .set_max_budget_usd(max_budget_usd)
+            .map_err(|error| PyValueError::new_err(error.to_string()))
     }
 }
 

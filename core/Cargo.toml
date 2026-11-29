@@ -14,6 +14,7 @@ python-extension = ["dep:pyo3"]
 crossbeam-channel = "0.5"
 hex = "0.4"
 pyo3 = { version = "0.23", features = ["abi3-py38", "extension-module"], optional = true }
+regex = "1"
 rmp-serde = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

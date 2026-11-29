@@ -103,6 +103,20 @@ pub enum RewindError {
     IntegerOutOfRange { value: u64 },
     #[error("event cost must be a finite, non-negative number")]
     InvalidCost,
+    #[error(
+        "budget exceeded: current spend ${current_spend_usd:.8}, additional cost ${attempted_cost_usd:.8}, maximum ${max_budget_usd:.8}"
+    )]
+    BudgetExceeded {
+        current_spend_usd: f64,
+        attempted_cost_usd: f64,
+        max_budget_usd: f64,
+    },
+    #[error("replay mismatch at step {step_index}: expected {expected}, received {actual}")]
+    ReplayMismatch {
+        step_index: u64,
+        expected: String,
+        actual: String,
+    },
     #[error("guardrail denied the operation: {0}")]
     GuardrailDenied(String),
     #[error("synchronization primitive was poisoned")]

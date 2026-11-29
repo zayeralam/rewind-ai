@@ -3,7 +3,9 @@ import hashlib
 import importlib
 import inspect
 import json
+import math
 import time
+from decimal import Decimal
 
 from ._runtime import encode_json, get_engine, record
 
@@ -36,9 +38,123 @@ def _call_context(args, kwargs, model):
 
 def _decode_replay(payload):
     try:
-        return json.loads(payload)
+        result = json.loads(payload)
     except (TypeError, json.JSONDecodeError):
         return payload
+    if isinstance(result, dict) and "__rewind_exception__" in result:
+        raise RuntimeError(result["__rewind_exception__"])
+    return result
+
+
+_MODEL_PRICES_USD_PER_MILLION = {
+    "gpt-4.1": (2.0, 8.0),
+    "gpt-4.1-mini": (0.4, 1.6),
+    "gpt-4.1-nano": (0.1, 0.4),
+    "gpt-4o-mini": (0.15, 0.6),
+    "gpt-4o": (2.5, 10.0),
+    "gpt-4-turbo": (10.0, 30.0),
+    "gpt-4": (30.0, 60.0),
+    "gpt-3.5-turbo": (0.5, 1.5),
+}
+_FALLBACK_USD_PER_MILLION_TOKENS = (1.0, 1.0)
+
+
+def _value(value, key):
+    if isinstance(value, dict):
+        return value.get(key)
+    return getattr(value, key, None)
+
+
+def _valid_token_count(value):
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None
+
+
+def _token_estimate(value):
+    encoded = encode_json(value).encode("utf-8")
+    return (len(encoded) + 3) // 4
+
+
+def _model_prices(model):
+    model_name = str(model).lower()
+    for known_model, prices in sorted(
+        _MODEL_PRICES_USD_PER_MILLION.items(),
+        key=lambda item: len(item[0]),
+        reverse=True,
+    ):
+        if model_name == known_model or model_name.startswith(known_model + "-"):
+            return prices
+    return _FALLBACK_USD_PER_MILLION_TOKENS
+
+
+def _llm_cost_usd(result, model, prompt, parameters):
+    usage = _value(result, "usage")
+    for source in (usage, result):
+        for field in ("cost_usd", "cost"):
+            reported_cost = _value(source, field)
+            if reported_cost is not None:
+                try:
+                    cost = float(reported_cost)
+                except (TypeError, ValueError) as error:
+                    raise ValueError("provider-reported cost must be numeric") from error
+                if not math.isfinite(cost) or cost < 0:
+                    raise ValueError("provider-reported cost must be finite and non-negative")
+                return cost
+
+    input_tokens = _valid_token_count(_value(usage, "prompt_tokens"))
+    if input_tokens is None:
+        input_tokens = _valid_token_count(_value(usage, "input_tokens"))
+    output_tokens = _valid_token_count(_value(usage, "completion_tokens"))
+    if output_tokens is None:
+        output_tokens = _valid_token_count(_value(usage, "output_tokens"))
+    if input_tokens is None:
+        input_tokens = _token_estimate({"prompt": prompt, "parameters": parameters})
+    if output_tokens is None:
+        output_tokens = _token_estimate(result)
+
+    input_rate, output_rate = _model_prices(model)
+    exact_cost = (
+        Decimal(input_tokens) * Decimal(str(input_rate))
+        + Decimal(output_tokens) * Decimal(str(output_rate))
+    ) / Decimal(1_000_000)
+    return float(exact_cost)
+
+
+def _record_llm_result(
+    engine,
+    result,
+    *,
+    model,
+    prompt,
+    parameters,
+    step_hash,
+    step_index,
+    started,
+    exception=None,
+):
+    cost_usd = _llm_cost_usd(result, model, prompt, parameters)
+    budget_error = None
+    try:
+        engine.add_spend(cost_usd)
+    except ValueError as error:
+        budget_error = error
+    payload = (
+        {"__rewind_exception__": repr(exception)}
+        if exception is not None
+        else {"response": encode_json(result)}
+    )
+    record(
+        engine,
+        "llm_response",
+        payload,
+        step_hash=step_hash,
+        latency_us=(time.perf_counter_ns() - started) // 1_000,
+        cost_usd=cost_usd,
+        step_index=step_index,
+    )
+    if budget_error is not None:
+        raise budget_error
 
 
 def wrap_llm(callable_, *, model="unknown", engine=None):
@@ -57,23 +173,43 @@ def wrap_llm(callable_, *, model="unknown", engine=None):
                 step_hash=step_hash,
                 step_index=step_index,
             )
-        return step_index, step_hash, cached
+        else:
+            active_engine.check_budget()
+        return step_index, step_hash, cached, model_name, prompt, parameters
 
     if inspect.iscoroutinefunction(callable_):
         @functools.wraps(callable_)
         async def async_wrapper(*args, **kwargs):
-            step_index, step_hash, cached = invoke(args, kwargs)
+            step_index, step_hash, cached, model_name, prompt, parameters = invoke(
+                args, kwargs
+            )
             if cached is not None:
                 return _decode_replay(cached)
             started = time.perf_counter_ns()
-            result = await callable_(*args, **kwargs)
-            record(
+            try:
+                result = await callable_(*args, **kwargs)
+            except BaseException as error:
+                _record_llm_result(
+                    active_engine,
+                    error,
+                    model=model_name,
+                    prompt=prompt,
+                    parameters=parameters,
+                    step_hash=step_hash,
+                    step_index=step_index,
+                    started=started,
+                    exception=error,
+                )
+                raise
+            _record_llm_result(
                 active_engine,
-                "llm_response",
-                {"response": encode_json(result)},
+                result,
+                model=model_name,
+                prompt=prompt,
+                parameters=parameters,
                 step_hash=step_hash,
-                latency_us=(time.perf_counter_ns() - started) // 1_000,
                 step_index=step_index,
+                started=started,
             )
             return result
 
@@ -81,18 +217,36 @@ def wrap_llm(callable_, *, model="unknown", engine=None):
 
     @functools.wraps(callable_)
     def sync_wrapper(*args, **kwargs):
-        step_index, step_hash, cached = invoke(args, kwargs)
+        step_index, step_hash, cached, model_name, prompt, parameters = invoke(
+            args, kwargs
+        )
         if cached is not None:
             return _decode_replay(cached)
         started = time.perf_counter_ns()
-        result = callable_(*args, **kwargs)
-        record(
+        try:
+            result = callable_(*args, **kwargs)
+        except BaseException as error:
+            _record_llm_result(
+                active_engine,
+                error,
+                model=model_name,
+                prompt=prompt,
+                parameters=parameters,
+                step_hash=step_hash,
+                step_index=step_index,
+                started=started,
+                exception=error,
+            )
+            raise
+        _record_llm_result(
             active_engine,
-            "llm_response",
-            {"response": encode_json(result)},
+            result,
+            model=model_name,
+            prompt=prompt,
+            parameters=parameters,
             step_hash=step_hash,
-            latency_us=(time.perf_counter_ns() - started) // 1_000,
             step_index=step_index,
+            started=started,
         )
         return result
 
