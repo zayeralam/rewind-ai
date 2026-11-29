@@ -1,0 +1,15 @@
+[build-system]
+requires = ["maturin>=1.0,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "rewind_ai"
+version = "0.1.0"
+requires-python = ">=3.8"
+
+[tool.maturin]
+bindings = "pyo3"
+manifest-path = "core/Cargo.toml"
+features = ["python-extension"]
+python-source = "sdk-python"
+module-name = "rewind_ai._rewind_core"
