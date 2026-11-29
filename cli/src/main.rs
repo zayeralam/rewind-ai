@@ -1,10 +1,13 @@
 use clap::{Parser, Subcommand};
 use colored::Colorize;
 use comfy_table::{presets::UTF8_FULL, Attribute, Cell, Color, ContentArrangement, Table};
-use rewind_core::models::TraceEvent;
+use rewind_core::models::{RewindError, TraceEvent};
 use rewind_core::wal::WalStore;
 use std::env;
 use std::error::Error;
+use std::fs::OpenOptions;
+use std::io::{self, Write};
+use std::path::Path;
 use std::process::{Command, ExitCode};
 
 #[derive(Debug, Parser)]
@@ -90,9 +93,7 @@ fn run(cli: Cli) -> Result<Option<ExitCode>, Box<dyn Error>> {
             override_json,
             cmd,
         } => {
-            serde_json::from_str::<serde_json::Value>(&override_json).map_err(|error| {
-                format!("--override must be valid JSON ({error}); received {override_json:?}")
-            })?;
+            parse_override_json(&override_json)?;
             let database_path = database_path()?;
             if !database_path.exists() {
                 return Err(
@@ -101,6 +102,7 @@ fn run(cli: Cli) -> Result<Option<ExitCode>, Box<dyn Error>> {
             }
 
             let (program, arguments) = parse_command(&cmd)?;
+            record_replay_audit(&database_path, &run_id, fork_step, &program, &arguments)?;
             let status = Command::new(program)
                 .args(arguments)
                 .env("REWIND_MODE", "REPLAY")
@@ -118,6 +120,39 @@ fn run(cli: Cli) -> Result<Option<ExitCode>, Box<dyn Error>> {
         }
     }
     Ok(None)
+}
+
+fn parse_override_json(value: &str) -> Result<serde_json::Value, RewindError> {
+    serde_json::from_str(value).map_err(|error| RewindError::InvalidOverride(error.to_string()))
+}
+
+fn record_replay_audit(
+    database_path: &Path,
+    run_id: &str,
+    fork_step: u64,
+    program: &str,
+    arguments: &[String],
+) -> io::Result<()> {
+    let audit_path = database_path.with_extension("audit.jsonl");
+    let mut audit_file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(audit_path)?;
+    let timestamp_ns = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?
+        .as_nanos();
+    let entry = serde_json::json!({
+        "timestamp_ns": timestamp_ns.to_string(),
+        "action": "replay_command_started",
+        "run_id": run_id,
+        "fork_step": fork_step,
+        "program": program,
+        "arguments": arguments,
+    });
+    serde_json::to_writer(&mut audit_file, &entry).map_err(io::Error::other)?;
+    audit_file.write_all(b"\n")?;
+    audit_file.flush()
 }
 
 fn open_store() -> Result<WalStore, Box<dyn Error>> {
@@ -198,7 +233,9 @@ fn parse_command(command: &str) -> Result<(String, Vec<String>), String> {
         return Err("--cmd must contain an executable".to_owned());
     }
     let mut tokens = tokens.into_iter();
-    let program = tokens.next().expect("non-empty token list was checked");
+    let Some(program) = tokens.next() else {
+        return Err("--cmd must contain an executable".to_owned());
+    };
     Ok((program, tokens.collect()))
 }
 
@@ -256,7 +293,11 @@ fn format_latency(microseconds: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_latency, parse_command, truncate};
+    use super::{
+        format_latency, parse_command, parse_override_json, record_replay_audit, truncate,
+    };
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
     fn truncation_respects_unicode_character_boundaries() {
@@ -288,5 +329,38 @@ mod tests {
         assert!(parse_command("python $(whoami)").is_err());
         assert!(parse_command("python agent.py && echo done").is_err());
         assert!(parse_command(r#"python "unterminated"#).is_err());
+    }
+
+    #[test]
+    fn malformed_override_returns_a_friendly_error() {
+        let error = parse_override_json(r#"{"invalid":"#).unwrap_err();
+        assert!(error.to_string().starts_with("invalid --override JSON:"));
+    }
+
+    #[test]
+    fn replay_command_is_written_to_local_jsonl_audit_log() {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let database_path = std::env::temp_dir().join(format!("rewind-audit-{unique}.sqlite3"));
+        let audit_path = database_path.with_extension("audit.jsonl");
+        record_replay_audit(
+            &database_path,
+            "run-123",
+            7,
+            "python",
+            &["agent.py".to_owned(), "argument".to_owned()],
+        )
+        .unwrap();
+
+        let contents = fs::read_to_string(&audit_path).unwrap();
+        let entry: serde_json::Value = serde_json::from_str(contents.trim()).unwrap();
+        assert_eq!(entry["action"], "replay_command_started");
+        assert_eq!(entry["run_id"], "run-123");
+        assert_eq!(entry["fork_step"], 7);
+        assert_eq!(entry["program"], "python");
+        assert_eq!(entry["arguments"][0], "agent.py");
+        fs::remove_file(audit_path).unwrap();
     }
 }

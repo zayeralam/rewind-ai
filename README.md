@@ -114,7 +114,7 @@ rewind inspect <RUN_ID>
 rewind replay <RUN_ID> --fork-step 2 --override "{\"fixed\":true}" --cmd "python agent.py"
 ```
 
-`list` summarizes run IDs, step counts, total latency, cost, and status. `inspect` prints ordered steps, hashes, latencies, and shortened payloads. Replay parses `--cmd` into an executable and arguments, rejects shell operators and substitutions, launches it directly without a shell, and returns its exit code.
+`list` summarizes run IDs, step counts, total latency, cost, and status. `inspect` prints ordered steps, hashes, latencies, and shortened payloads. Replay validates `--override` as JSON before launching, parses `--cmd` into an executable and arguments, rejects shell operators and substitutions, launches it directly without a shell, and returns its exit code. Each replay launch is recorded in a local JSON Lines audit log next to the WAL database (for example, `rewind-ai.audit.jsonl`).
 
 Use the `rewind` executable from `target/release` after `cargo build --release`, or run it through Cargo as shown above.
 

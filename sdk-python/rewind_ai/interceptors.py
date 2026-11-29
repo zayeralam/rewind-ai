@@ -65,10 +65,23 @@ def _value(value, key):
     return getattr(value, key, None)
 
 
-def _valid_token_count(value):
-    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
-        return value
-    return None
+def _reported_token_count(usage, fields):
+    reported = None
+    for field in fields:
+        if isinstance(usage, dict):
+            present = field in usage
+        else:
+            present = hasattr(usage, field)
+        if not present:
+            continue
+        value = _value(usage, field)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError(
+                f"provider-reported token count {field!r} must be a non-negative integer"
+            )
+        if reported is None:
+            reported = value
+    return reported
 
 
 def _token_estimate(value):
@@ -90,6 +103,10 @@ def _model_prices(model):
 
 def _llm_cost_usd(result, model, prompt, parameters):
     usage = _value(result, "usage")
+    input_tokens = _reported_token_count(usage, ("prompt_tokens", "input_tokens"))
+    output_tokens = _reported_token_count(
+        usage, ("completion_tokens", "output_tokens")
+    )
     for source in (usage, result):
         for field in ("cost_usd", "cost"):
             reported_cost = _value(source, field)
@@ -102,12 +119,6 @@ def _llm_cost_usd(result, model, prompt, parameters):
                     raise ValueError("provider-reported cost must be finite and non-negative")
                 return cost
 
-    input_tokens = _valid_token_count(_value(usage, "prompt_tokens"))
-    if input_tokens is None:
-        input_tokens = _valid_token_count(_value(usage, "input_tokens"))
-    output_tokens = _valid_token_count(_value(usage, "completion_tokens"))
-    if output_tokens is None:
-        output_tokens = _valid_token_count(_value(usage, "output_tokens"))
     if input_tokens is None:
         input_tokens = _token_estimate({"prompt": prompt, "parameters": parameters})
     if output_tokens is None:
@@ -133,7 +144,14 @@ def _record_llm_result(
     started,
     exception=None,
 ):
-    cost_usd = _llm_cost_usd(result, model, prompt, parameters)
+    try:
+        cost_usd = _llm_cost_usd(result, model, prompt, parameters)
+    except ValueError:
+        try:
+            engine.check_budget()
+        except ValueError:
+            pass
+        raise
     budget_error = None
     try:
         engine.add_spend(cost_usd)
@@ -153,8 +171,15 @@ def _record_llm_result(
         cost_usd=cost_usd,
         step_index=step_index,
     )
+    post_budget_error = None
+    try:
+        engine.check_budget()
+    except ValueError as error:
+        post_budget_error = error
     if budget_error is not None:
         raise budget_error
+    if post_budget_error is not None:
+        raise post_budget_error
 
 
 def wrap_llm(callable_, *, model="unknown", engine=None):
@@ -164,6 +189,7 @@ def wrap_llm(callable_, *, model="unknown", engine=None):
         model_name, prompt, parameters = _call_context(args, kwargs, model)
         step_hash = _step_hash(model_name, prompt, parameters)
         step_index = active_engine.next_step_index()
+        active_engine.check_budget()
         cached = active_engine.check_replay(step_index, step_hash)
         if cached is not None:
             record(
@@ -173,8 +199,6 @@ def wrap_llm(callable_, *, model="unknown", engine=None):
                 step_hash=step_hash,
                 step_index=step_index,
             )
-        else:
-            active_engine.check_budget()
         return step_index, step_hash, cached, model_name, prompt, parameters
 
     if inspect.iscoroutinefunction(callable_):
@@ -184,7 +208,9 @@ def wrap_llm(callable_, *, model="unknown", engine=None):
                 args, kwargs
             )
             if cached is not None:
-                return _decode_replay(cached)
+                result = _decode_replay(cached)
+                active_engine.check_budget()
+                return result
             started = time.perf_counter_ns()
             try:
                 result = await callable_(*args, **kwargs)
@@ -221,7 +247,9 @@ def wrap_llm(callable_, *, model="unknown", engine=None):
             args, kwargs
         )
         if cached is not None:
-            return _decode_replay(cached)
+            result = _decode_replay(cached)
+            active_engine.check_budget()
+            return result
         started = time.perf_counter_ns()
         try:
             result = callable_(*args, **kwargs)

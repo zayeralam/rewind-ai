@@ -242,6 +242,53 @@ def test_async_llm_usage_is_charged_before_returning(tmp_path):
     assert calls == ["first"]
 
 
+@pytest.mark.parametrize("token_count", [-1, "1000", 1.5, True, None])
+def test_malformed_provider_token_counts_are_rejected(tmp_path, token_count):
+    engine = rewind_ai.init_live(tmp_path / f"invalid-token-{token_count}.sqlite3")
+
+    def provider(prompt):
+        return {
+            "usage": {"prompt_tokens": token_count, "completion_tokens": 1},
+            "answer": "done",
+        }
+
+    llm = rewind_ai.wrap_llm(provider, model="gpt-4o", engine=engine)
+    with pytest.raises(ValueError, match="non-negative integer"):
+        llm("prompt")
+
+
+def test_invalid_secondary_token_alias_is_rejected_even_when_primary_exists(tmp_path):
+    engine = rewind_ai.init_live(tmp_path / "invalid-secondary-token.sqlite3")
+
+    def provider(prompt):
+        return {
+            "usage": {
+                "prompt_tokens": 10,
+                "input_tokens": "not-a-count",
+                "completion_tokens": 1,
+            },
+            "cost_usd": 0.0001,
+        }
+
+    llm = rewind_ai.wrap_llm(provider, model="gpt-4o", engine=engine)
+    with pytest.raises(ValueError, match="input_tokens"):
+        llm("prompt")
+
+
+def test_budget_check_after_provider_call_rejects_exact_budget(tmp_path):
+    engine = rewind_ai.init_live(tmp_path / "exact-budget.sqlite3", max_budget_usd=0.0125)
+
+    def provider(prompt):
+        return {
+            "usage": {"prompt_tokens": 1_000, "completion_tokens": 1_000},
+            "answer": "done",
+        }
+
+    llm = rewind_ai.wrap_llm(provider, model="gpt-4o", engine=engine)
+    with pytest.raises(ValueError, match="budget exceeded"):
+        llm("prompt")
+
+
 def test_tool_annotation_type_mismatch_is_rejected_before_execution(tmp_path):
     engine = rewind_ai.init_live(tmp_path / "types.sqlite3")
     calls = []

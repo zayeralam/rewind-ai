@@ -103,6 +103,8 @@ pub enum RewindError {
     IntegerOutOfRange { value: u64 },
     #[error("event cost must be a finite, non-negative number")]
     InvalidCost,
+    #[error("invalid --override JSON: {0}")]
+    InvalidOverride(String),
     #[error(
         "budget exceeded: current spend ${current_spend_usd:.8}, additional cost ${attempted_cost_usd:.8}, maximum ${max_budget_usd:.8}"
     )]
