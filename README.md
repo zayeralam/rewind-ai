@@ -1,6 +1,58 @@
 # rewind-ai
 
+![CI](https://github.com/zayeralam/rewind-ai/actions/workflows/ci.yml/badge.svg)
+
 Deterministic replay and low-latency guardrails for Python AI agents, backed by a Rust engine and SQLite WAL.
+
+## Demo Walkthrough
+
+The no-key demo records a deliberately malformed JSON response at step 2:
+
+```console
+$ python examples/failing_agent_demo.py
+run_id=01a225ef-e86c-74d9-a443-e7620804f8e8
+mode=LIVE
+research notes: {"notes": "Research complete"}
+agent failed on step 2: invalid JSON (Expecting value)
+Replay with --fork-step 2 and a valid --override JSON payload.
+```
+
+List recorded runs:
+
+```console
+$ rewind list
+┌──────────────────────────────────────┬───────┬─────────┬───────────┬────────┐
+│ Run ID                               ┆ Steps ┆ Latency ┆ Cost USD  ┆ Status │
+╞══════════════════════════════════════╪═══════╪═════════╪═══════════╪════════╡
+│ 01a225ef-e86c-74d9-a443-e7620804f8e8 ┆ 3     ┆ 73 us   ┆ $0.000000 ┆ active │
+└──────────────────────────────────────┴───────┴─────────┴───────────┴────────┘
+```
+
+Inspect its recorded requests and response hashes:
+
+```console
+$ rewind inspect 01a225ef-e86c-74d9-a443-e7620804f8e8
+Run 01a225ef-e86c-74d9-a443-e7620804f8e8
+|-- step    0  LlmResponse  29 us  hash d63ab567d1a1866e3734d393de65673df73dce7907e85b7338a514ef3dfbec8b
+|   {"response":"\"{\\\"sources\\\": [\\\"source-a\\\", \\\"source-b\\\"]}\""}
+|-- step    1  LlmResponse  12 us  hash dee82d0a2850e7a427846b82b1bd570b02dd626b03a6f4579ac647a50e36084d
+|   {"response":"\"{\\\"notes\\\": \\\"Research complete\\\"}\""}
+`-- step    2  LlmResponse  32 us  hash 4b888debabaf545981f43f21b564afd05ad357d5b828a7eca5fde07b8fa9a9fc
+    {"response":"\"{\\\"summary\\\": \\\"The sources agree.\\\", \\\"citations\\\": [\""}
+```
+
+Fork at step 2 with corrected JSON. The two recorded prefix calls replay from WAL; the mock provider is only reached after the fork:
+
+```console
+$ rewind replay 01a225ef-e86c-74d9-a443-e7620804f8e8 --fork-step 2 --override '{"summary":"Recovered summary","citations":["source-a","source-b"]}' --cmd "python examples/failing_agent_demo.py"
+run_id=01a225ef-fe59-7262-a3ed-c7056e2bb3af
+mode=REPLAY
+research notes: {"notes": "Research complete"}
+final result: {"citations": ["source-a", "source-b"], "summary": "Recovered summary"}
+replay completed; cached prefix and fork override avoided the mock LLM.
+```
+
+Run IDs and measured latencies vary between executions; the output above is a captured example.
 
 ## Architecture
 
