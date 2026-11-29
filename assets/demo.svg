@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620" role="img" aria-labelledby="title description">
+  <title id="title">rewind-ai animated terminal demo</title>
+  <desc id="description">A three-step terminal walkthrough: record a failing run, inspect its trace, and replay it with a successful fork override.</desc>
+  <style>
+    text {
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 16px;
+      fill: #c9d1d9;
+      text-rendering: geometricPrecision;
+    }
+    .window { fill: #0d1117; stroke: #30363d; stroke-width: 1.5; }
+    .titlebar { fill: #161b22; }
+    .muted { fill: #8b949e; }
+    .green { fill: #3fb950; }
+    .red { fill: #f85149; }
+    .cyan { fill: #79c0ff; }
+    .yellow { fill: #d29922; }
+    .white { fill: #f0f6fc; }
+    .scene { opacity: 0; visibility: hidden; }
+    .scene-one { animation: scene-one 12s linear infinite; }
+    .scene-two { animation: scene-two 12s linear infinite; }
+    .scene-three { animation: scene-three 12s linear infinite; }
+    .line { opacity: 0; }
+    .one-a { animation: reveal 12s linear infinite; animation-delay: .35s; }
+    .one-b { animation: reveal 12s linear infinite; animation-delay: .75s; }
+    .one-c { animation: reveal 12s linear infinite; animation-delay: 1.2s; }
+    .two-a { animation: reveal 12s linear infinite; animation-delay: 4.1s; }
+    .two-b { animation: reveal 12s linear infinite; animation-delay: 4.55s; }
+    .two-c { animation: reveal 12s linear infinite; animation-delay: 4.9s; }
+    .two-d { animation: reveal 12s linear infinite; animation-delay: 5.25s; }
+    .two-e { animation: reveal 12s linear infinite; animation-delay: 5.6s; }
+    .two-f { animation: reveal 12s linear infinite; animation-delay: 5.95s; }
+    .three-a { animation: reveal 12s linear infinite; animation-delay: 7.9s; }
+    .three-b { animation: reveal 12s linear infinite; animation-delay: 8.3s; }
+    .three-c { animation: reveal 12s linear infinite; animation-delay: 8.7s; }
+    .three-d { animation: reveal 12s linear infinite; animation-delay: 9.1s; }
+    .three-e { animation: reveal 12s linear infinite; animation-delay: 9.5s; }
+    .caret { animation: blink .8s steps(2, start) infinite; }
+    @keyframes scene-one {
+      0%, 29% { opacity: 1; visibility: visible; }
+      31%, 100% { opacity: 0; visibility: hidden; }
+    }
+    @keyframes scene-two {
+      0%, 32% { opacity: 0; visibility: hidden; }
+      34%, 62% { opacity: 1; visibility: visible; }
+      64%, 100% { opacity: 0; visibility: hidden; }
+    }
+    @keyframes scene-three {
+      0%, 65% { opacity: 0; visibility: hidden; }
+      67%, 97% { opacity: 1; visibility: visible; }
+      100% { opacity: 0; visibility: hidden; }
+    }
+    @keyframes reveal {
+      0%, 3% { opacity: 0; transform: translateY(4px); }
+      5%, 97% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; }
+    }
+    @keyframes blink { to { visibility: hidden; } }
+    @media (prefers-reduced-motion: reduce) {
+      .scene, .line, .caret {
+        animation: none !important;
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+      }
+      .scene-one, .scene-two { display: none; }
+      .scene-three { display: inline; }
+    }
+  </style>
+
+  <rect x="1" y="1" width="998" height="618" rx="14" class="window"/>
+  <path d="M15 1h970a14 14 0 0 1 14 14v42H1V15A14 14 0 0 1 15 1z" class="titlebar"/>
+  <circle cx="27" cy="29" r="6" fill="#ff5f57"/>
+  <circle cx="48" cy="29" r="6" fill="#febc2e"/>
+  <circle cx="69" cy="29" r="6" fill="#28c840"/>
+  <text x="500" y="35" text-anchor="middle" class="muted" font-size="14">rewind-ai — terminal</text>
+
+  <g class="scene scene-one">
+    <text x="34" y="105" class="muted">01 / RECORD A RUN</text>
+    <text x="34" y="151"><tspan class="green">$</tspan><tspan class="white"> python examples/failing_agent_demo.py</tspan></text>
+    <text x="34" y="204" class="line one-a"><tspan class="cyan">run_id=</tspan><tspan class="white">01a225ef-...-e7620804f8e8</tspan></text>
+    <text x="34" y="242" class="line one-b"><tspan class="cyan">mode=</tspan><tspan class="yellow">LIVE</tspan></text>
+    <text x="34" y="280" class="line one-b">research notes: {"notes": "Research complete"}</text>
+    <rect x="24" y="310" width="952" height="58" rx="7" fill="#35171a" stroke="#f85149" stroke-opacity=".55" class="line one-c"/>
+    <text x="42" y="346" class="line one-c red">❌ Error: Invalid JSON from LLM — run stopped at Step 2</text>
+    <text x="34" y="426" class="line one-c muted">Trace saved to the local SQLite WAL.</text>
+    <text x="34" y="542" class="muted">A bad response is recorded, not lost.</text>
+  </g>
+
+  <g class="scene scene-two">
+    <text x="34" y="105" class="muted">02 / INSPECT THE TRACE</text>
+    <text x="34" y="151"><tspan class="green">$</tspan><tspan class="white"> rewind inspect 01a225ef</tspan></text>
+    <text x="34" y="204" class="line two-a"><tspan class="cyan">Run</tspan><tspan class="white"> 01a225ef-...-e7620804f8e8</tspan></text>
+    <text x="44" y="266" class="line two-b"><tspan class="green">|-- Step 0</tspan><tspan class="white">  LlmResponse     </tspan><tspan class="cyan">29µs</tspan><tspan class="muted">  hash d63ab567…</tspan></text>
+    <text x="44" y="313" class="line two-c"><tspan class="green">|-- Step 1</tspan><tspan class="white">  LlmResponse     </tspan><tspan class="cyan">12µs</tspan><tspan class="muted">  hash dee82d0a…</tspan></text>
+    <rect x="25" y="337" width="950" height="56" rx="6" fill="#35171a" stroke="#f85149" stroke-opacity=".6" class="line two-d"/>
+    <text x="44" y="373" class="line two-d"><tspan class="red">`-- Step 2</tspan><tspan class="red">  LlmResponse     FAILED</tspan><tspan class="muted">  hash 4b888deb…</tspan></text>
+    <text x="68" y="429" class="line two-e red">└─ Invalid JSON from LLM</text>
+    <text x="34" y="542" class="line two-f muted">The recorded prefix is ready to replay.</text>
+  </g>
+
+  <g class="scene scene-three">
+    <text x="34" y="105" class="muted">03 / FORK AND RECOVER</text>
+    <text x="34" y="151"><tspan class="green">$</tspan><tspan class="white"> rewind replay 01a225ef --fork-step 2</tspan></text>
+    <text x="66" y="184" class="white">--override '{"status":"ok"}'</text>
+    <text x="34" y="240" class="line three-a"><tspan class="green">⚡ CACHED</tspan><tspan class="white"> Step 0 · Step 1</tspan><tspan class="cyan"> 0.21ms</tspan></text>
+    <text x="34" y="280" class="line three-b muted">Recorded responses returned — no LLM call.</text>
+    <rect x="24" y="316" width="952" height="58" rx="7" fill="#122c1a" stroke="#3fb950" stroke-opacity=".6" class="line three-c"/>
+    <text x="42" y="353" class="line three-c"><tspan class="green">✅ Step 2</tspan><tspan class="white">  override applied</tspan></text>
+    <text x="34" y="420" class="line three-d green">✅ Agent recovered</text>
+    <text x="34" y="542" class="line three-e muted">Deterministic replay. Corrected branch. Continue.</text>
+  </g>
+
+  <text x="34" y="590" class="muted" font-size="12">rewind-ai</text>
+  <circle cx="966" cy="585" r="3" class="green"/>
+</svg>

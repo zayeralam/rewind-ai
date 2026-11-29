@@ -2,6 +2,8 @@
 
 ![CI](https://github.com/zayeralam/rewind-ai/actions/workflows/ci.yml/badge.svg)
 
+![rewind-ai demo](assets/demo.svg)
+
 Deterministic replay and low-latency guardrails for Python AI agents, backed by a Rust engine and SQLite WAL.
 
 ## Demo Walkthrough
