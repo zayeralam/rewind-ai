@@ -7,7 +7,7 @@
 <meta name="description" content="Rewind AI — Debug. Rewind. Recover. A local-first time-travel debugger and guardrail runtime for AI agents.">
 <title>Rewind AI — Debug. Rewind. Recover.</title>
 <style>
-:root{color-scheme:dark;--bg:#0d1117;--panel:#111820;--line:#27313c;--ink:#f0f3f6;--muted:#9aa7b4;--dim:#6e7b88;--green:#9ac7a5;--green2:#c0dfc6;--red:#f08b82;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:root{color-scheme:dark;--bg:#0d1117;--panel:#111820;--panel2:#161e27;--line:#27313c;--ink:#f0f3f6;--muted:#9aa7b4;--dim:#6e7b88;--green:#9ac7a5;--green2:#c0dfc6;--red:#f08b82;--amber:#d9b879;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}a{color:inherit;text-decoration:none}button{font:inherit}.shell{width:min(1120px,calc(100% - 48px));margin:auto}
 .loader{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:var(--bg);transition:opacity .35s,visibility .35s}.loader.hidden{opacity:0;visibility:hidden;pointer-events:none}.loader-inner{display:grid;justify-items:center;gap:13px;color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase}.loader-mark{width:44px;height:44px;display:grid;place-items:center;border:1px solid #34433b;border-radius:13px;background:#17221c;color:var(--green);font-size:22px}.loader-bar{width:100px;height:2px;background:#26332b;overflow:hidden}.loader-bar:after{content:"";display:block;width:40%;height:100%;background:var(--green);animation:load 1s ease-in-out infinite}@keyframes load{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
 .nav{height:74px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:11px;font-weight:720;letter-spacing:-.03em}.brand-icon{width:31px;height:31px;display:grid;place-items:center;border:1px solid #34443a;border-radius:9px;background:#17231c;color:var(--green);font-size:17px}.nav-links{display:flex;align-items:center;gap:25px;color:var(--muted);font-size:12px}.nav-links a:hover,.footer a:hover{color:var(--green2)}.nav-links .source-link{padding:9px 13px;border:1px solid #36424e;border-radius:7px;color:var(--ink);background:#151d26}
@@ -21,19 +21,43 @@
 </head>
 <body>
 <div class="loader" id="loader" role="status" aria-label="Loading Rewind AI"><div class="loader-inner"><div class="loader-mark">↶</div><span>Preparing Rewind AI</span><div class="loader-bar"></div></div></div>
-<header class="shell nav"><a class="brand" href="#top"><span class="brand-icon">↶</span>Rewind AI</a><nav class="nav-links" aria-label="Main navigation"><a href="#overview">Overview</a><a href="#guide">Developer guide</a><a class="source-link" href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">SOURCE ↗</a></nav></header>
+<header class="shell nav">
+<a class="brand" href="#top"><span class="brand-icon">↶</span>Rewind AI</a>
+<nav class="nav-links" aria-label="Main navigation"><a href="#overview">Overview</a><a href="#guide">Developer guide</a><a class="source-link" href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">SOURCE ↗</a></nav>
+</header>
 <main id="top">
-<section class="shell hero" id="overview"><div class="eyebrow">Local-first time-travel debugging for AI agents</div><h1>Debug.<br><span>Rewind. Recover.</span></h1><p class="hero-copy">Inspect failed agent runs, replay recorded prefixes and fork execution from the step that went wrong. Keep the trace local. Change the path—not the entire run.</p><div class="hero-actions"><a class="button primary" href="#live-demo">LAUNCH LIVE DEMO <span aria-hidden="true">↗</span></a><a class="button secondary" href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">SOURCE CODE ↗</a></div><div class="hero-meta">PYTHON SDK&nbsp; / &nbsp;RUST + PYO3&nbsp; / &nbsp;SQLITE WAL&nbsp; / &nbsp;LOCAL-FIRST</div></section>
-<section class="shell demo" id="live-demo" aria-labelledby="demo-title"><div class="demo-shell"><div class="demo-top"><div><div class="demo-heading" id="demo-title">Rewind AI / Interactive run explorer</div><div class="demo-sub">A browser simulation mapped to the repository's no-key failing-agent example</div></div><span class="demo-badge">BROWSER SIMULATION</span></div><div class="demo-grid">
-<div class="trace"><div class="micro">Execution trace · example run</div><h2>Research agent</h2><div class="trace-note">Mock LLM · no API key · source: examples/failing_agent_demo.py</div><div class="events" id="events" aria-live="polite"><div class="event"><span class="event-icon">01</span><div><div class="event-title">Find sources</div><div class="event-detail">Mock response returns source-a and source-b.</div></div></div><div class="event"><span class="event-icon">02</span><div><div class="event-title">Extract findings</div><div class="event-detail">Mock response returns research notes.</div></div></div><div class="event"><span class="event-icon">03</span><div><div class="event-title">Summarize as JSON</div><div class="event-detail">The example returns malformed JSON at this step.</div></div></div></div></div>
-<div class="console"><div class="console-head"><span>Execution output</span><span class="status" id="status">READY</span></div><div class="terminal"><pre id="output">Ready to explore the example.
+<section class="shell hero" id="overview">
+<div class="eyebrow">Local-first time-travel debugging for AI agents</div>
+<h1>Debug.<br><span>Rewind. Recover.</span></h1>
+<p class="hero-copy">Inspect failed agent runs, replay recorded prefixes and fork execution from the step that went wrong. Keep the trace local. Change the path—not the entire run.</p>
+<div class="hero-actions"><a class="button primary" href="#live-demo">LAUNCH LIVE DEMO <span aria-hidden="true">↗</span></a><a class="button secondary" href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">SOURCE CODE ↗</a></div>
+<div class="hero-meta">PYTHON SDK&nbsp; / &nbsp;RUST + PYO3&nbsp; / &nbsp;SQLITE WAL&nbsp; / &nbsp;LOCAL-FIRST</div>
+</section>
+<section class="shell demo" id="live-demo" aria-labelledby="demo-title">
+<div class="demo-shell">
+<div class="demo-top"><div><div class="demo-heading" id="demo-title">Rewind AI / Interactive run explorer</div><div class="demo-sub">A browser simulation mapped to the repository's no-key failing-agent example</div></div><span class="demo-badge">BROWSER SIMULATION</span></div>
+<div class="demo-grid">
+<div class="trace"><div class="micro">Execution trace · example run</div><h2>Research agent</h2><div class="trace-note">Mock LLM · no API key · source: examples/failing_agent_demo.py</div><div class="events" id="events" aria-live="polite">
+<div class="event"><span class="event-icon">01</span><div><div class="event-title">Find sources</div><div class="event-detail">Mock response returns source-a and source-b.</div></div></div>
+<div class="event"><span class="event-icon">02</span><div><div class="event-title">Extract findings</div><div class="event-detail">Mock response returns research notes.</div></div></div>
+<div class="event"><span class="event-icon">03</span><div><div class="event-title">Summarize as JSON</div><div class="event-detail">The example returns malformed JSON at this step.</div></div></div>
+</div></div>
+<div class="console"><div class="console-head"><span>Execution output</span><span class="status" id="status">READY</span></div>
+<div class="terminal"><pre id="output">Ready to explore the example.
 
 Run the failing example to see the JSON parse failure at step 2.
 Then replay from step 2 to inspect the recovered path.
 
-This is a browser simulation, not a running Python/Rust process.</pre></div><div class="controls"><button class="button primary" id="run" type="button">Run failing example</button><button class="button secondary" id="replay" type="button" disabled>Replay from step 2</button><button class="button secondary" id="reset" type="button">Reset</button></div><p class="disclaimer">The controls simulate the flow in your browser. They do not execute the Python package, access a local WAL database, or claim a real run ID. To run the actual example, use the developer guide below.</p></div></div></div></section>
-<section class="shell section" aria-labelledby="how-title"><div class="section-head"><div class="eyebrow">The workflow</div><h2 id="how-title">Keep the useful work. Fix the broken step.</h2><p>Rewind AI is built around a local execution record: capture what happened, inspect the trace, then fork from a selected step.</p></div><div class="feature-grid"><article class="feature"><div class="feature-num">01 / RECORD</div><h3>Capture the run</h3><p>Record LLM responses and tool-call activity in a local SQLite write-ahead log.</p></article><article class="feature"><div class="feature-num">02 / INSPECT</div><h3>Find the failure</h3><p>List recorded runs and inspect ordered events to locate the step that needs attention.</p></article><article class="feature"><div class="feature-num">03 / FORK</div><h3>Explore a new path</h3><p>Replay a recorded prefix, apply an override at the fork step, and continue from there.</p></article></div></section>
-<section class="shell section" id="guide"><div class="section-head"><div class="eyebrow">Developer guide</div><h2>Run the real example locally.</h2><p>These commands use the repository's mocked example. It does not require an external model API key.</p></div><div class="guide"><div class="guide-top"><span class="guide-title">REWIND AI / QUICKSTART</span><span class="guide-caption">Python · CLI · local WAL</span></div><div class="guide-content">
+This is a browser simulation, not a running Python/Rust process.</pre></div>
+<div class="controls"><button class="button primary" id="run" type="button">Run failing example</button><button class="button secondary" id="replay" type="button" disabled>Replay from step 2</button><button class="button secondary" id="reset" type="button">Reset</button></div>
+<p class="disclaimer">The controls simulate the flow in your browser. They do not execute the Python package, access a local WAL database, or claim a real run ID. To run the actual example, use the developer guide below.</p>
+</div></div></div>
+</section>
+<section class="shell section" aria-labelledby="how-title"><div class="section-head"><div class="eyebrow">The workflow</div><h2 id="how-title">Keep the useful work. Fix the broken step.</h2><p>Rewind AI is built around a local execution record: capture what happened, inspect the trace, then fork from a selected step.</p></div>
+<div class="feature-grid"><article class="feature"><div class="feature-num">01 / RECORD</div><h3>Capture the run</h3><p>Record LLM responses and tool-call activity in a local SQLite write-ahead log.</p></article><article class="feature"><div class="feature-num">02 / INSPECT</div><h3>Find the failure</h3><p>List recorded runs and inspect ordered events to locate the step that needs attention.</p></article><article class="feature"><div class="feature-num">03 / FORK</div><h3>Explore a new path</h3><p>Replay a recorded prefix, apply an override at the fork step, and continue from there.</p></article></div>
+</section>
+<section class="shell section" id="guide"><div class="section-head"><div class="eyebrow">Developer guide</div><h2>Run the real example locally.</h2><p>These commands use the repository's mocked example. It does not require an external model API key.</p></div>
+<div class="guide"><div class="guide-top"><span class="guide-title">REWIND AI / QUICKSTART</span><span class="guide-caption">Python · CLI · local WAL</span></div><div class="guide-content">
 <article class="lesson"><span class="step">01</span><div><h3>Install the published package</h3><p>Install the current Python distribution from PyPI.</p><div class="codebox"><pre><code>python -m pip install rewind-ai-runtime</code></pre><button class="copy" type="button">COPY</button></div><div class="links"><a class="text-link" href="https://pypi.org/project/rewind-ai-runtime/" target="_blank" rel="noopener noreferrer">PyPI package ↗</a></div></div></article>
 <article class="lesson"><span class="step">02</span><div><h3>Clone the source repository</h3><p>Get the example script and the project source.</p><div class="codebox"><pre><code>git clone https://github.com/zayeralam/rewind-ai.git
 cd rewind-ai</code></pre><button class="copy" type="button">COPY</button></div></div></article>
@@ -42,12 +66,75 @@ cd rewind-ai</code></pre><button class="copy" type="button">COPY</button></div><
 rewind inspect YOUR_RUN_ID</code></pre><button class="copy" type="button">COPY</button></div><p class="note">Replace YOUR_RUN_ID with the actual value printed in your terminal.</p></div></article>
 <article class="lesson"><span class="step">05</span><div><h3>Fork from the failed step</h3><p>The CLI accepts a JSON override and launches the same example in replay mode. Replace the run ID before running.</p><div class="codebox"><pre><code>rewind replay YOUR_RUN_ID --fork-step 2 --override '{"summary":"Recovered summary","citations":["source-a","source-b"]}' --cmd "python examples/failing_agent_demo.py"</code></pre><button class="copy" type="button">COPY</button></div><p class="note">The fork point is step 2, matching the failure reported by this example. Replay uses the recorded run and local database.</p></div></article>
 <article class="lesson"><span class="step">06</span><div><h3>Explore the OpenAI-backed example</h3><p>For a real API-backed integration, install the optional client dependency and configure your API key in your local environment.</p><div class="codebox"><pre><code>python -m pip install openai</code></pre><button class="copy" type="button">COPY</button></div><p class="note">The OpenAI example is separate from the no-key browser walkthrough. Never paste API keys into this website or commit them to Git.</p><div class="links"><a class="text-link" href="https://github.com/zayeralam/rewind-ai/blob/main/examples/openai_agent_rewind.py" target="_blank" rel="noopener noreferrer">OpenAI example source ↗</a><a class="text-link" href="https://github.com/zayeralam/rewind-ai#readme" target="_blank" rel="noopener noreferrer">Full README ↗</a></div></div></article>
-</div></div><div class="links"><a class="text-link" href="https://github.com/zayeralam/rewind-ai/tree/main/examples" target="_blank" rel="noopener noreferrer">Browse examples ↗</a><a class="text-link" href="https://github.com/zayeralam/rewind-ai/tree/main/docs" target="_blank" rel="noopener noreferrer">Website source ↗</a></div></section>
+</div></div>
+<div class="links"><a class="text-link" href="https://github.com/zayeralam/rewind-ai/tree/main/examples" target="_blank" rel="noopener noreferrer">Browse examples ↗</a><a class="text-link" href="https://github.com/zayeralam/rewind-ai/tree/main/docs" target="_blank" rel="noopener noreferrer">Website source ↗</a></div>
+</section>
 <section class="shell contact" id="contact"><div><h2>Build with the source.</h2><p>Read the implementation, report an issue, or contact the project owner.</p></div><div class="contact-actions"><a class="button secondary" href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">SOURCE ↗</a><a class="button secondary" href="mailto:zayeralam09@gmail.com?subject=Rewind%20AI">CONTACT ↗</a></div></section>
 </main>
 <footer class="shell footer"><span>© <span id="year"></span> Rewind AI · Open-source developer tooling</span><div class="footer-links"><a href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://pypi.org/project/rewind-ai-runtime/" target="_blank" rel="noopener noreferrer">PyPI</a><a href="mailto:zayeralam09@gmail.com">Email</a></div></footer>
 <script>
-(function(){"use strict";const loader=document.getElementById("loader");function hideLoader(){loader.classList.add("hidden")}window.addEventListener("load",hideLoader,{once:true});window.setTimeout(hideLoader,1400);document.getElementById("year").textContent=String(new Date().getFullYear());const output=document.getElementById("output"),status=document.getElementById("status"),events=document.getElementById("events"),run=document.getElementById("run"),replay=document.getElementById("replay");const idleText="Ready to explore the example.\n\nRun the failing example to see the JSON parse failure at step 2.\nThen replay from step 2 to inspect the recovered path.\n\nThis is a browser simulation, not a running Python/Rust process.";function render(mode){const rows=mode==="failed"?[["✓","Find sources","Mock returns {\"sources\":[\"source-a\",\"source-b\"]}.","done"],["✓","Extract findings","Mock returns research notes.","done"],["!","Summarize as JSON","Malformed JSON is rejected by json.loads at step 2.","failed"]]:mode==="replayed"?[["✓","Find sources","Recorded prefix represented as replayed.","done"],["✓","Extract findings","Recorded prefix represented as replayed.","done"],["↻","Recovered summary","Valid summary and citations represented at the fork.","done"]]:[["01","Find sources","Mock response returns source-a and source-b.",""],["02","Extract findings","Mock response returns research notes.",""],["03","Summarize as JSON","The example returns malformed JSON at this step.",""]];events.replaceChildren();rows.forEach(function(row){const item=document.createElement("div");item.className="event "+row[3];const icon=document.createElement("span");icon.className="event-icon";icon.textContent=row[0];const body=document.createElement("div");const title=document.createElement("div");title.className="event-title";title.textContent=row[1];const detail=document.createElement("div");detail.className="event-detail";detail.textContent=row[2];body.append(title,detail);item.append(icon,body);events.append(item)})}run.addEventListener("click",function(){output.textContent=["$ python examples/failing_agent_demo.py","run_id=<generated locally by the SDK>","mode=LIVE","","research notes: Research complete","","agent failed on step 2: invalid JSON","Replay with --fork-step 2 and a valid --override JSON payload.","","[SIMULATED IN THIS BROWSER]","No Python process or local database was started."].join("\n");status.textContent="FAILED · STEP 2";status.className="status fail";run.disabled=true;replay.disabled=false;render("failed")});replay.addEventListener("click",function(){output.textContent=["$ rewind replay YOUR_RUN_ID --fork-step 2 --override '<valid JSON>' --cmd \"python examples/failing_agent_demo.py\"","","[SIMULATED REPLAY]","step 0  cached prefix","step 1  cached prefix","step 2  corrected fork payload","","final result: {\"citations\":[\"source-a\",\"source-b\"],\"summary\":\"Recovered summary\"}","replay completed; cached prefix and fork override avoided the mock LLM.","","[SIMULATED IN THIS BROWSER]","Run the command in the developer guide for an actual local replay."].join("\n");status.textContent="RECOVERED · SIMULATION";status.className="status ok";replay.disabled=true;run.disabled=false;render("replayed")});document.getElementById("reset").addEventListener("click",function(){output.textContent=idleText;status.textContent="READY";status.className="status";run.disabled=false;replay.disabled=true;render("idle")});function fallbackCopy(value){const area=document.createElement("textarea");area.value=value;area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";document.body.append(area);area.select();let ok=false;try{ok=document.execCommand("copy")}catch(error){ok=false}area.remove();return ok}document.querySelectorAll(".copy").forEach(function(button){button.addEventListener("click",async function(){const code=button.parentElement.querySelector("code");const value=code?code.textContent:"";let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);ok=true}else{ok=fallbackCopy(value)}}catch(error){ok=fallbackCopy(value)}const previous=button.textContent;button.textContent=ok?"COPIED":"COPY FAILED";window.setTimeout(function(){button.textContent=previous},1400)})})})();
+(function(){
+"use strict";
+const loader=document.getElementById("loader");
+function hideLoader(){loader.classList.add("hidden")}
+window.addEventListener("load",hideLoader,{once:true});
+window.setTimeout(hideLoader,1400);
+document.getElementById("year").textContent=String(new Date().getFullYear());
+const output=document.getElementById("output"),status=document.getElementById("status"),events=document.getElementById("events"),run=document.getElementById("run"),replay=document.getElementById("replay");
+const idleText="Ready to explore the example.\n\nRun the failing example to see the JSON parse failure at step 2.\nThen replay from step 2 to inspect the recovered path.\n\nThis is a browser simulation, not a running Python/Rust process.";
+function render(mode){
+const rows=mode==="failed"?[
+["✓","Find sources","Mock returns {\"sources\":[\"source-a\",\"source-b\"]}.","done"],
+["✓","Extract findings","Mock returns research notes.","done"],
+["!","Summarize as JSON","Malformed JSON is rejected by json.loads at step 2.","failed"]
+]:mode==="replayed"?[
+["✓","Find sources","Recorded prefix represented as replayed.","done"],
+["✓","Extract findings","Recorded prefix represented as replayed.","done"],
+["↻","Recovered summary","Valid summary and citations represented at the fork.","done"]
+]:[
+["01","Find sources","Mock response returns source-a and source-b.",""],
+["02","Extract findings","Mock response returns research notes.",""],
+["03","Summarize as JSON","The example returns malformed JSON at this step.",""]
+];
+events.replaceChildren();
+rows.forEach(function(row){const item=document.createElement("div");item.className="event "+row[3];const icon=document.createElement("span");icon.className="event-icon";icon.textContent=row[0];const body=document.createElement("div");const title=document.createElement("div");title.className="event-title";title.textContent=row[1];const detail=document.createElement("div");detail.className="event-detail";detail.textContent=row[2];body.append(title,detail);item.append(icon,body);events.append(item)});
+}
+run.addEventListener("click",function(){
+output.textContent=[
+"$ python examples/failing_agent_demo.py",
+"run_id=<generated locally by the SDK>",
+"mode=LIVE",
+"research notes: Research complete",
+"",
+"agent failed on step 2: invalid JSON",
+"Replay with --fork-step 2 and a valid --override JSON payload.",
+"",
+"[SIMULATED IN THIS BROWSER]",
+"No Python process or local database was started."
+].join("\n");
+status.textContent="FAILED · STEP 2";status.className="status fail";run.disabled=true;replay.disabled=false;render("failed");
+});
+replay.addEventListener("click",function(){
+output.textContent=[
+"$ rewind replay YOUR_RUN_ID --fork-step 2 --override '<valid JSON>' --cmd \"python examples/failing_agent_demo.py\"",
+"",
+"[SIMULATED REPLAY]",
+"step 0  cached prefix",
+"step 1  cached prefix",
+"step 2  corrected fork payload",
+"",
+"final result: {\"citations\":[\"source-a\",\"source-b\"],\"summary\":\"Recovered summary\"}",
+"replay completed; cached prefix and fork override avoided the mock LLM.",
+"",
+"[SIMULATED IN THIS BROWSER]",
+"Run the command in the developer guide for an actual local replay."
+].join("\n");
+status.textContent="RECOVERED · SIMULATION";status.className="status ok";replay.disabled=true;run.disabled=false;render("replayed");
+});
+document.getElementById("reset").addEventListener("click",function(){output.textContent=idleText;status.textContent="READY";status.className="status";run.disabled=false;replay.disabled=true;render("idle")});
+function fallbackCopy(value){const area=document.createElement("textarea");area.value=value;area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";document.body.append(area);area.select();let ok=false;try{ok=document.execCommand("copy")}catch(error){ok=false}area.remove();return ok}
+document.querySelectorAll(".copy").forEach(function(button){button.addEventListener("click",async function(){const code=button.parentElement.querySelector("code");const value=code?code.textContent:"";let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);ok=true}else{ok=fallbackCopy(value)}}catch(error){ok=fallbackCopy(value)}const previous=button.textContent;button.textContent=ok?"COPIED":"COPY FAILED";window.setTimeout(function(){button.textContent=previous},1400)})});
+})();
 </script>
 </body>
 </html>
