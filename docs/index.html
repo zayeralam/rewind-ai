@@ -1,452 +1,140 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f6f3">
-  <meta name="description" content="Rewind AI — a local-first time-travel debugger and guardrail runtime for AI agents.">
-  <title>Rewind AI — Time-travel debugging for AI agents</title>
-  <style>
-    :root {
-      color-scheme: light;
-      --page: #f6f6f3;
-      --paper: #fff;
-      --ink: #20221f;
-      --muted: #6e746d;
-      --line: #e5e7e1;
-      --soft: #f0f2ed;
-      --green: #456a50;
-      --green-dark: #34513c;
-      --red: #a34e45;
-      --shadow: 0 22px 65px rgba(28,34,27,.075);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
-    }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; scroll-padding-top: 90px; }
-    body { margin: 0; background: var(--page); color: var(--ink); -webkit-font-smoothing: antialiased; }
-    body.loading { overflow: hidden; }
-    a { color: inherit; text-decoration: none; }
-    button { font: inherit; }
-    .shell { width: min(1080px, calc(100% - 48px)); margin-inline: auto; }
-    .loader { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: var(--page); opacity: 1; visibility: visible; transition: opacity .45s ease, visibility .45s ease; }
-    .loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-    .loader-inner { display: grid; justify-items: center; gap: 16px; }
-    .loader-mark { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 17px; color: white; background: var(--ink); box-shadow: 0 8px 24px rgba(0,0,0,.12); animation: breathe 1.35s ease-in-out infinite; }
-    .loader-mark svg { width: 25px; height: 25px; }
-    .loader-caption { color: var(--muted); font-size: 12px; letter-spacing: .25px; }
-    .loader-track { width: 110px; height: 2px; overflow: hidden; border-radius: 2px; background: #e3e6df; }
-    .loader-track:after { content: ""; display: block; width: 38%; height: 100%; border-radius: inherit; background: var(--green); animation: loading 1.05s ease-in-out infinite; }
-    @keyframes loading { from { transform: translateX(-110%); } to { transform: translateX(290%); } }
-    @keyframes breathe { 50% { transform: translateY(-3px); } }
-    .nav { height: 72px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(32,34,31,.08); }
-    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 680; letter-spacing: -.55px; }
-    .brand-mark { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 10px; color: white; background: var(--ink); }
-    .brand-mark svg { width: 17px; height: 17px; }
-    .nav-links { display: flex; align-items: center; gap: 26px; color: var(--muted); font-size: 13px; }
-    .nav-links a:hover, .footer a:hover { color: var(--green); }
-    .nav-links .nav-button { padding: 9px 15px; border: 1px solid #dfe2db; border-radius: 999px; color: var(--ink); background: rgba(255,255,255,.65); }
-    .hero { padding: 88px 0 66px; text-align: center; }
-    .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--green); font-size: 11px; font-weight: 750; letter-spacing: 1.35px; text-transform: uppercase; }
-    .eyebrow:before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #78977d; }
-    h1 { max-width: 850px; margin: 20px auto 18px; font-size: clamp(43px, 6vw, 68px); line-height: 1.04; letter-spacing: -.065em; font-weight: 660; }
-    h1 span { color: var(--green); }
-    .hero-copy { max-width: 650px; margin: auto; color: var(--muted); font-size: 17px; line-height: 1.7; }
-    .hero-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 11px; margin-top: 27px; }
-    .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; border: 1px solid transparent; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 650; transition: transform .18s ease, background .18s ease, border-color .18s ease; }
-    .button:hover { transform: translateY(-1px); }
-    .button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #8eae96; outline-offset: 3px; }
-    .primary { color: white; background: var(--ink); }
-    .primary:hover { background: #343832; }
-    .secondary { border-color: #dfe2db; color: var(--ink); background: rgba(255,255,255,.75); }
-    .secondary:hover { background: white; }
-    .button svg { width: 15px; height: 15px; }
-    .trust-line { margin-top: 20px; color: #92978f; font-size: 11px; }
-    .product-stage { padding-bottom: 83px; }
-    .stage-card { overflow: hidden; border: 1px solid #e2e5de; border-radius: 22px; background: var(--paper); box-shadow: var(--shadow); }
-    .stage-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 19px 23px; border-bottom: 1px solid var(--line); }
-    .stage-title { font-size: 14px; font-weight: 680; }
-    .stage-caption { margin-top: 4px; color: var(--muted); font-size: 12px; }
-    .demo-tag { padding: 7px 10px; border-radius: 999px; color: #65765f; background: #f0f4ee; font-size: 10px; font-weight: 750; letter-spacing: .7px; white-space: nowrap; }
-    .stage-body { display: grid; grid-template-columns: .9fr 1.1fr; }
-    .trace { padding: 25px; border-right: 1px solid var(--line); }
-    .kicker { color: #8b9188; font-size: 10px; font-weight: 750; letter-spacing: 1.15px; text-transform: uppercase; }
-    .trace h2 { margin: 11px 0 4px; font-size: 18px; letter-spacing: -.5px; }
-    .trace-meta { color: var(--muted); font-size: 11px; }
-    .events { display: grid; gap: 17px; margin-top: 25px; }
-    .event { display: grid; grid-template-columns: 25px 1fr; gap: 11px; }
-    .event-icon { width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid #dfe4dc; border-radius: 50%; color: #6e806f; font-size: 10px; }
-    .event.failed .event-icon { border-color: #ecd8d4; color: var(--red); background: #fff8f6; }
-    .event.complete .event-icon { border-color: #d6e1d5; color: var(--green); background: #f5faf5; }
-    .event-title { font-size: 12px; font-weight: 660; }
-    .event.failed .event-title { color: var(--red); }
-    .event-detail { margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.5; }
-    .console { min-width: 0; padding: 25px; background: #fbfcfa; }
-    .console-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; font-weight: 680; }
-    .console-state { color: #8b9188; font-size: 10px; font-weight: 600; }
-    .console-window { min-height: 205px; margin-top: 17px; padding: 17px; border: 1px solid #e6e9e3; border-radius: 12px; background: #f4f6f2; }
-    .console-window pre { margin: 0; color: #555d54; white-space: pre-wrap; overflow-wrap: anywhere; font: 11px/1.9 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    .console-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
-    .console-controls .button { min-height: 37px; padding-inline: 13px; font-size: 11px; }
-    .console-controls button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
-    .disclaimer { margin: 12px 0 0; color: #8d938a; font-size: 10px; line-height: 1.55; }
-    .section { padding-bottom: 82px; }
-    .section-heading { max-width: 680px; margin-bottom: 27px; }
-    .section-heading h2 { margin: 12px 0 9px; font-size: clamp(31px, 4vw, 43px); line-height: 1.1; letter-spacing: -.055em; }
-    .section-heading p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
-    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
-    .feature { min-height: 174px; padding: 21px; border: 1px solid #e3e6df; border-radius: 16px; background: rgba(255,255,255,.68); }
-    .feature-num { color: var(--green); font-size: 10px; font-weight: 750; letter-spacing: .9px; }
-    .feature h3 { margin: 20px 0 7px; font-size: 16px; letter-spacing: -.35px; }
-    .feature p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
-    .notebook { overflow: hidden; border: 1px solid #e2e5de; border-radius: 20px; background: var(--paper); box-shadow: 0 14px 45px rgba(28,34,27,.045); }
-    .notebook-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--line); background: #fcfcfa; }
-    .notebook-name { font-size: 14px; font-weight: 700; }
-    .notebook-note { color: var(--muted); font-size: 11px; }
-    .notebook-content { padding: 8px 23px 20px; }
-    .lesson { display: grid; grid-template-columns: 42px 1fr; gap: 15px; padding: 22px 0; border-bottom: 1px solid #edf0ea; }
-    .lesson:last-child { border-bottom: 0; }
-    .lesson-number { width: 29px; height: 29px; display: grid; place-items: center; border: 1px solid #dfe5dc; border-radius: 9px; color: var(--green); background: #f6f8f4; font-size: 12px; font-weight: 700; }
-    .lesson h3 { margin: 1px 0 6px; font-size: 16px; letter-spacing: -.3px; }
-    .lesson p { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.65; }
-    .codebox { position: relative; overflow: hidden; border: 1px solid #e8ebe5; border-radius: 11px; background: #f7f8f5; }
-    .codebox pre { overflow-x: auto; margin: 0; padding: 15px 105px 15px 15px; color: #3e493e; font: 11px/1.8 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    .copy { position: absolute; top: 9px; right: 9px; min-height: 29px; padding: 0 10px; border: 1px solid #dfe4dc; border-radius: 7px; color: #4e5e4e; background: #fff; cursor: pointer; font-size: 10px; font-weight: 650; }
-    .copy:hover { border-color: #b9c9b8; }
-    .inline-note { margin-top: 9px !important; color: #8b9188 !important; font-size: 11px !important; }
-    .guide-links { display: flex; flex-wrap: wrap; gap: 13px; margin-top: 15px; font-size: 12px; font-weight: 650; }
-    .text-link { color: var(--green); }
-    .contact { display: flex; justify-content: space-between; align-items: center; gap: 22px; margin-bottom: 66px; padding: 29px; border-radius: 19px; color: white; background: #252a24; }
-    .contact h2 { margin: 0 0 7px; font-size: 25px; letter-spacing: -.05em; }
-    .contact p { margin: 0; color: #c1c8bf; font-size: 13px; line-height: 1.6; }
-    .contact-actions { display: flex; flex-wrap: wrap; gap: 9px; flex-shrink: 0; }
-    .contact .button { min-height: 40px; font-size: 11px; }
-    .contact .secondary { border-color: #596157; color: white; background: transparent; }
-    .contact .secondary:hover { background: #373e35; }
-    .footer { display: flex; justify-content: space-between; gap: 16px; padding: 20px 0 28px; border-top: 1px solid #e1e4dd; color: #858b82; font-size: 11px; }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 17px; }
-    @media (max-width: 760px) {
-      .stage-body { grid-template-columns: 1fr; }
-      .trace { border-right: 0; border-bottom: 1px solid var(--line); }
-      .feature-grid { grid-template-columns: 1fr; }
-      .feature { min-height: auto; }
-      .feature h3 { margin-top: 12px; }
-      .contact { align-items: flex-start; flex-direction: column; }
-    }
-    @media (max-width: 520px) {
-      .shell { width: calc(100% - 32px); }
-      .nav { height: 64px; }
-      .nav-links { gap: 12px; font-size: 12px; }
-      .nav-links a:first-child { display: none; }
-      .nav-links .nav-button { padding: 8px 11px; }
-      .hero { padding: 68px 0 51px; }
-      h1 { font-size: clamp(39px, 11vw, 53px); }
-      .hero-copy { font-size: 15px; }
-      .stage-head { padding: 16px; }
-      .trace, .console { padding: 19px 16px; }
-      .stage-card { border-radius: 16px; }
-      .notebook-content { padding-inline: 15px; }
-      .notebook-top { align-items: flex-start; flex-direction: column; }
-      .lesson { grid-template-columns: 32px 1fr; gap: 10px; }
-      .codebox pre { padding-right: 83px; font-size: 10px; }
-      .contact { padding: 23px; }
-      .footer { flex-direction: column; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1117">
+<meta name="description" content="Rewind AI — Debug. Rewind. Recover. A local-first time-travel debugger and guardrail runtime for AI agents.">
+<title>Rewind AI — Debug. Rewind. Recover.</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1117;--panel:#111820;--panel2:#161e27;--line:#27313c;--ink:#f0f3f6;--muted:#9aa7b4;--dim:#6e7b88;--green:#9ac7a5;--green2:#c0dfc6;--red:#f08b82;--amber:#d9b879;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:90px}body{margin:0;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}a{color:inherit;text-decoration:none}button{font:inherit}.shell{width:min(1120px,calc(100% - 48px));margin:auto}
+.loader{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:var(--bg);transition:opacity .35s,visibility .35s}.loader.hidden{opacity:0;visibility:hidden;pointer-events:none}.loader-inner{display:grid;justify-items:center;gap:13px;color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase}.loader-mark{width:44px;height:44px;display:grid;place-items:center;border:1px solid #34433b;border-radius:13px;background:#17221c;color:var(--green);font-size:22px}.loader-bar{width:100px;height:2px;background:#26332b;overflow:hidden}.loader-bar:after{content:"";display:block;width:40%;height:100%;background:var(--green);animation:load 1s ease-in-out infinite}@keyframes load{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
+.nav{height:74px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:11px;font-weight:720;letter-spacing:-.03em}.brand-icon{width:31px;height:31px;display:grid;place-items:center;border:1px solid #34443a;border-radius:9px;background:#17231c;color:var(--green);font-size:17px}.nav-links{display:flex;align-items:center;gap:25px;color:var(--muted);font-size:12px}.nav-links a:hover,.footer a:hover{color:var(--green2)}.nav-links .source-link{padding:9px 13px;border:1px solid #36424e;border-radius:7px;color:var(--ink);background:#151d26}
+.hero{padding:100px 0 72px;max-width:900px;text-align:center}.eyebrow{display:inline-flex;align-items:center;gap:9px;color:var(--green);font:700 10px var(--mono);letter-spacing:.16em;text-transform:uppercase}.eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green)}h1{margin:24px auto 18px;font-size:clamp(52px,8vw,88px);line-height:.98;letter-spacing:-.075em;font-weight:760}h1 span{color:var(--green)}.hero-copy{max-width:660px;margin:auto;color:var(--muted);font-size:16px;line-height:1.8}.hero-actions{display:flex;justify-content:center;gap:11px;flex-wrap:wrap;margin-top:30px}.button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 17px;border:1px solid transparent;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;transition:transform .16s,border-color .16s,background .16s}.button:hover{transform:translateY(-1px)}.button:focus-visible,a:focus-visible{outline:2px solid var(--green);outline-offset:3px}.primary{background:var(--green);color:#101710}.primary:hover{background:var(--green2)}.secondary{border-color:#35414d;background:#151d26;color:var(--ink)}.secondary:hover{border-color:#647383;background:#1b2631}.hero-meta{margin-top:22px;color:var(--dim);font:10px var(--mono);letter-spacing:.04em}
+.demo{padding-bottom:90px}.demo-shell{overflow:hidden;border:1px solid #34404c;border-radius:12px;background:var(--panel);box-shadow:0 25px 90px #0005}.demo-top{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:17px 20px;border-bottom:1px solid var(--line);background:#121a22}.demo-heading{font-size:13px;font-weight:700}.demo-sub{margin-top:4px;color:var(--muted);font-size:11px}.demo-badge{padding:7px 9px;border:1px solid #4b604f;border-radius:5px;color:var(--green);font:700 9px var(--mono);letter-spacing:.08em;white-space:nowrap}.demo-grid{display:grid;grid-template-columns:.92fr 1.08fr}.trace{padding:23px;border-right:1px solid var(--line)}.micro{color:var(--dim);font:700 9px var(--mono);letter-spacing:.13em;text-transform:uppercase}.trace h2{margin:10px 0 4px;font-size:18px;letter-spacing:-.04em}.trace-note{color:var(--muted);font-size:11px}.events{display:grid;gap:18px;margin-top:25px}.event{display:grid;grid-template-columns:25px 1fr;gap:11px}.event-icon{width:23px;height:23px;display:grid;place-items:center;border:1px solid #3a4652;border-radius:6px;color:var(--muted);font:11px var(--mono)}.event.done .event-icon{border-color:#3d5945;color:var(--green);background:#17241c}.event.failed .event-icon{border-color:#70443f;color:var(--red);background:#2a1919}.event-title{font-size:11px;font-weight:700}.event.failed .event-title{color:var(--red)}.event-detail{margin-top:4px;color:var(--muted);font-size:10px;line-height:1.55}.console{min-width:0;padding:23px;background:#0f151c}.console-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700}.status{color:var(--dim);font:9px var(--mono)}.status.fail{color:var(--red)}.status.ok{color:var(--green)}.terminal{min-height:245px;margin-top:14px;padding:17px;border:1px solid #2b3742;border-radius:8px;background:#090e13}.terminal pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c7d3;font:10px/1.85 var(--mono)}.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.controls .button{min-height:36px;padding:0 12px;font-size:10px}.controls button:disabled{opacity:.35;cursor:not-allowed;transform:none}.disclaimer{margin:12px 0 0;color:var(--dim);font-size:10px;line-height:1.6}.section{padding-bottom:88px}.section-head{max-width:680px;margin-bottom:25px}.section-head h2{margin:13px 0 9px;font-size:clamp(30px,4vw,43px);letter-spacing:-.06em}.section-head p{margin:0;color:var(--muted);font-size:14px;line-height:1.7}.feature-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.feature{min-height:165px;padding:21px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}.feature-num{color:var(--green);font:10px var(--mono);letter-spacing:.1em}.feature h3{margin:20px 0 8px;font-size:15px;letter-spacing:-.03em}.feature p{margin:0;color:var(--muted);font-size:11px;line-height:1.7}
+.guide{overflow:hidden;border:1px solid #34404c;border-radius:10px;background:var(--panel)}.guide-top{display:flex;justify-content:space-between;gap:12px;padding:17px 20px;border-bottom:1px solid var(--line);background:#121a22}.guide-title{font-size:12px;font-weight:700}.guide-caption{color:var(--muted);font-size:10px}.guide-content{padding:0 21px}.lesson{display:grid;grid-template-columns:35px 1fr;gap:14px;padding:21px 0;border-bottom:1px solid #202a34}.lesson:last-child{border:0}.step{width:27px;height:27px;display:grid;place-items:center;border:1px solid #3b4b40;border-radius:6px;color:var(--green);font:11px var(--mono)}.lesson h3{margin:1px 0 6px;font-size:13px}.lesson p{margin:0 0 11px;color:var(--muted);font-size:10px;line-height:1.65}.codebox{position:relative;overflow:hidden;border:1px solid #303c48;border-radius:7px;background:#090e13}.codebox pre{overflow-x:auto;margin:0;padding:13px 95px 13px 13px;color:#c5d2dc;font:10px/1.8 var(--mono)}.copy{position:absolute;top:7px;right:7px;min-height:27px;padding:0 9px;border:1px solid #394652;border-radius:5px;background:#18222c;color:#c5d2dc;cursor:pointer;font-size:9px}.copy:hover{border-color:#657b6a;color:var(--green2)}.note{margin-top:8px!important;color:var(--dim)!important}.links{display:flex;gap:15px;flex-wrap:wrap;margin-top:15px;font-size:11px;font-weight:650}.text-link{color:var(--green)}.contact{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:60px;padding:27px;border:1px solid #39443e;border-radius:10px;background:#121a17}.contact h2{margin:0 0 7px;font-size:22px;letter-spacing:-.05em}.contact p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}.contact-actions{display:flex;gap:8px;flex-wrap:wrap}.contact .button{min-height:38px;font-size:10px}.footer{display:flex;justify-content:space-between;gap:15px;padding:19px 0 27px;border-top:1px solid var(--line);color:var(--dim);font-size:10px}.footer-links{display:flex;gap:17px;flex-wrap:wrap}
+@media(max-width:760px){.demo-grid{grid-template-columns:1fr}.trace{border-right:0;border-bottom:1px solid var(--line)}.feature-grid{grid-template-columns:1fr}.feature{min-height:0}.feature h3{margin-top:12px}.contact{align-items:flex-start;flex-direction:column}}
+@media(max-width:520px){.shell{width:calc(100% - 30px)}.nav{height:64px}.nav-links{gap:11px;font-size:10px}.nav-links a:first-child,.nav-links a:nth-child(2){display:none}.hero{padding:75px 0 57px}h1{font-size:clamp(48px,13vw,65px)}.hero-copy{font-size:14px}.demo-top{align-items:flex-start}.trace,.console{padding:18px 15px}.guide-content{padding-inline:14px}.guide-top{align-items:flex-start;flex-direction:column}.lesson{grid-template-columns:28px 1fr;gap:9px}.codebox pre{padding-right:82px;font-size:9px}.footer{flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
 </head>
-<body class="loading">
-  <div class="loader" id="loader" role="status" aria-label="Loading Rewind AI">
-    <div class="loader-inner">
-      <div class="loader-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 7 4 12l5 5M4.5 12H14a5 5 0 1 1-4.8 6.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-      <div class="loader-caption">Preparing your workspace</div>
-      <div class="loader-track" aria-hidden="true"></div>
-    </div>
-  </div>
+<body>
+<div class="loader" id="loader" role="status" aria-label="Loading Rewind AI"><div class="loader-inner"><div class="loader-mark">↶</div><span>Preparing Rewind AI</span><div class="loader-bar"></div></div></div>
+<header class="shell nav">
+<a class="brand" href="#top"><span class="brand-icon">↶</span>Rewind AI</a>
+<nav class="nav-links" aria-label="Main navigation"><a href="#overview">Overview</a><a href="#guide">Developer guide</a><a class="source-link" href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">SOURCE ↗</a></nav>
+</header>
+<main id="top">
+<section class="shell hero" id="overview">
+<div class="eyebrow">Local-first time-travel debugging for AI agents</div>
+<h1>Debug.<br><span>Rewind. Recover.</span></h1>
+<p class="hero-copy">Inspect failed agent runs, replay recorded prefixes and fork execution from the step that went wrong. Keep the trace local. Change the path—not the entire run.</p>
+<div class="hero-actions"><a class="button primary" href="#live-demo">LAUNCH LIVE DEMO <span aria-hidden="true">↗</span></a><a class="button secondary" href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">SOURCE CODE ↗</a></div>
+<div class="hero-meta">PYTHON SDK&nbsp; / &nbsp;RUST + PYO3&nbsp; / &nbsp;SQLITE WAL&nbsp; / &nbsp;LOCAL-FIRST</div>
+</section>
+<section class="shell demo" id="live-demo" aria-labelledby="demo-title">
+<div class="demo-shell">
+<div class="demo-top"><div><div class="demo-heading" id="demo-title">Rewind AI / Interactive run explorer</div><div class="demo-sub">A browser simulation mapped to the repository's no-key failing-agent example</div></div><span class="demo-badge">BROWSER SIMULATION</span></div>
+<div class="demo-grid">
+<div class="trace"><div class="micro">Execution trace · example run</div><h2>Research agent</h2><div class="trace-note">Mock LLM · no API key · source: examples/failing_agent_demo.py</div><div class="events" id="events" aria-live="polite">
+<div class="event"><span class="event-icon">01</span><div><div class="event-title">Find sources</div><div class="event-detail">Mock response returns source-a and source-b.</div></div></div>
+<div class="event"><span class="event-icon">02</span><div><div class="event-title">Extract findings</div><div class="event-detail">Mock response returns research notes.</div></div></div>
+<div class="event"><span class="event-icon">03</span><div><div class="event-title">Summarize as JSON</div><div class="event-detail">The example returns malformed JSON at this step.</div></div></div>
+</div></div>
+<div class="console"><div class="console-head"><span>Execution output</span><span class="status" id="status">READY</span></div>
+<div class="terminal"><pre id="output">Ready to explore the example.
 
-  <header class="shell nav">
-    <a class="brand" href="#" aria-label="Rewind AI home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 7 4 12l5 5M4.5 12H14a5 5 0 1 1-4.8 6.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Rewind AI</a>
-    <nav class="nav-links" aria-label="Main navigation">
-      <a href="#overview">Overview</a><a href="#guide">Developer guide</a><a class="nav-button" href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-    </nav>
-  </header>
+Run the failing example to see the JSON parse failure at step 2.
+Then replay from step 2 to inspect the recovered path.
 
-  <main>
-    <section class="shell hero" id="overview">
-      <div class="eyebrow">Time-travel debugging for AI agents</div>
-      <h1>Debug the run.<br><span>Not from the beginning.</span></h1>
-      <p class="hero-copy">Rewind and fork failed LLM agent runs locally. Inspect execution history, replay cached prefixes and explore a corrected path—without re-running every earlier model call.</p>
-      <div class="hero-actions">
-        <a class="button primary" href="#guide">Get started <span aria-hidden="true">↓</span></a>
-        <a class="button secondary" href="https://pypi.org/project/rewind-ai-runtime/" target="_blank" rel="noopener noreferrer">Package on PyPI ↗</a>
-      </div>
-      <div class="trust-line">Python SDK · Rust + PyO3 core · SQLite WAL · Local-first runtime</div>
-    </section>
-
-    <section class="shell product-stage" aria-label="Illustrative execution walkthrough">
-      <div class="stage-card">
-        <div class="stage-head">
-          <div><div class="stage-title">A failed run, made inspectable.</div><div class="stage-caption">A visual walkthrough of the record → inspect → replay workflow</div></div>
-          <div class="demo-tag">ILLUSTRATIVE WALKTHROUGH</div>
-        </div>
-        <div class="stage-body">
-          <div class="trace">
-            <div class="kicker">Example execution trace</div>
-            <h2>Research agent</h2>
-            <div class="trace-meta">Example session · local workflow</div>
-            <div class="events" id="events" aria-live="polite">
-              <div class="event"><span class="event-icon">1</span><div><div class="event-title">Request received</div><div class="event-detail">Research task enters the agent.</div></div></div>
-              <div class="event"><span class="event-icon">2</span><div><div class="event-title">Sources collected</div><div class="event-detail">The example prepares source data.</div></div></div>
-              <div class="event"><span class="event-icon">3</span><div><div class="event-title">Findings extracted</div><div class="event-detail">The agent prepares its response.</div></div></div>
-              <div class="event"><span class="event-icon">4</span><div><div class="event-title">Ready to inspect</div><div class="event-detail">Run the walkthrough to reveal a simulated failure.</div></div></div>
-            </div>
-          </div>
-          <div class="console">
-            <div class="console-head"><span>Run output</span><span class="console-state" id="console-state">READY</span></div>
-            <div class="console-window"><pre id="console-output">This page includes a small interactive illustration.
-
-Choose “Run example” to inspect a sample failure, then select “Show replay” to see the revised path.</pre></div>
-            <div class="console-controls">
-              <button class="button primary" id="run-demo" type="button">Run example</button>
-              <button class="button secondary" id="replay-demo" type="button" disabled>Show replay</button>
-              <button class="button secondary" id="reset-demo" type="button">Reset</button>
-            </div>
-            <p class="disclaimer">This panel is an illustration only. For real recording and replay, install and run the Rewind AI package using the guide below.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="shell section" aria-labelledby="concept-heading">
-      <div class="section-heading">
-        <div class="eyebrow">How it works</div>
-        <h2 id="concept-heading">A runtime built around the run.</h2>
-        <p>Rewind AI focuses on local execution history and replay primitives for agent developers.</p>
-      </div>
-      <div class="feature-grid">
-        <article class="feature"><div class="feature-num">01 / RECORD</div><h3>Capture the execution</h3><p>Record LLM responses and tool-call activity into a local SQLite write-ahead log.</p></article>
-        <article class="feature"><div class="feature-num">02 / INSPECT</div><h3>Locate the failure</h3><p>List recorded runs and inspect the steps around a failed execution.</p></article>
-        <article class="feature"><div class="feature-num">03 / REPLAY</div><h3>Fork from a step</h3><p>Replay a cached prefix and supply a corrected override to investigate a different path.</p></article>
-      </div>
-    </section>
-
-    <section class="shell section" id="guide">
-      <div class="section-heading">
-        <div class="eyebrow">Developer notebook</div>
-        <h2>From install to first replay.</h2>
-        <p>Follow the repository's documented quickstart. Use the copy buttons to take each command or code sample into your terminal or editor.</p>
-      </div>
-      <div class="notebook">
-        <div class="notebook-top"><div class="notebook-name">Rewind AI / Getting started</div><div class="notebook-note">Notebook 01 · Python SDK and CLI</div></div>
-        <div class="notebook-content">
-          <article class="lesson">
-            <div class="lesson-number">1</div>
-            <div><h3>Install the package</h3><p>Install the published Python distribution from PyPI.</p>
-              <div class="codebox"><pre><code>python -m pip install rewind-ai-runtime</code></pre><button class="copy" type="button">Copy code</button></div>
-              <div class="guide-links"><a class="text-link" href="https://pypi.org/project/rewind-ai-runtime/" target="_blank" rel="noopener noreferrer">Package details on PyPI ↗</a></div>
-            </div>
-          </article>
-          <article class="lesson">
-            <div class="lesson-number">2</div>
-            <div><h3>Get the example project</h3><p>Clone the source repository to access its runnable examples.</p>
-              <div class="codebox"><pre><code>git clone https://github.com/zayeralam/rewind-ai.git
-cd rewind-ai</code></pre><button class="copy" type="button">Copy code</button></div>
-              <p class="inline-note">The repository includes a mocked example that does not require an external model API key.</p>
-            </div>
-          </article>
-          <article class="lesson">
-            <div class="lesson-number">3</div>
-            <div><h3>Run the no-key example</h3><p>This repository example uses a local mock function to demonstrate a failed JSON response and a recovered response path.</p>
-              <div class="codebox"><pre><code>python examples/failing_agent_demo.py</code></pre><button class="copy" type="button">Copy code</button></div>
-              <p class="inline-note">This runs the actual repository example on your machine; the interactive panel above is only a visual illustration.</p>
-            </div>
-          </article>
-          <article class="lesson">
-            <div class="lesson-number">4</div>
-            <div><h3>Inspect recorded runs</h3><p>Use the CLI commands documented in the README to find a run and inspect its steps.</p>
-              <div class="codebox"><pre><code>rewind list
-rewind inspect YOUR_RUN_ID</code></pre><button class="copy" type="button">Copy code</button></div>
-              <p class="inline-note">Replace YOUR_RUN_ID with the run ID printed by your example. Do not type the words YOUR_RUN_ID literally.</p>
-            </div>
-          </article>
-          <article class="lesson">
-            <div class="lesson-number">5</div>
-            <div><h3>Connect the SDK to an OpenAI client</h3><p>The README documents wrapping an OpenAI client and tracing a function. Install the optional OpenAI dependency before running your own integration.</p>
-              <div class="codebox"><pre><code>python -m pip install openai</code></pre><button class="copy" type="button">Copy code</button></div>
-              <div class="codebox" style="margin-top:9px"><pre><code>from openai import OpenAI
-from rewind_ai import trace, wrap_llm
-
-client = wrap_llm(OpenAI())
-
-@trace(name="plan_step")
-def plan(goal: str) -> str:
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=[{"role": "user", "content": goal}],
-    )
-    return response.choices[0].message.content</code></pre><button class="copy" type="button">Copy code</button></div>
-              <p class="inline-note">Set OPENAI_API_KEY in your local environment before running an OpenAI-backed script. Never paste API keys into this website or commit them to Git.</p>
-            </div>
-          </article>
-          <article class="lesson">
-            <div class="lesson-number">6</div>
-            <div><h3>Fork a run from a chosen step</h3><p>The command below follows the replay pattern shown in the repository README. Replace the run ID with one from your own recorded run.</p>
-              <div class="codebox"><pre><code>rewind replay YOUR_RUN_ID --fork-step 1 --override '{"action":"search_docs","query":"rewind-ai"}' --cmd "python examples/openai_agent_rewind.py"</code></pre><button class="copy" type="button">Copy code</button></div>
-              <p class="inline-note">The README's OpenAI example requires a valid OPENAI_API_KEY. Review the example and command before running it.</p>
-            </div>
-          </article>
-        </div>
-      </div>
-      <div class="guide-links"><a class="text-link" href="https://github.com/zayeralam/rewind-ai#readme" target="_blank" rel="noopener noreferrer">Read the complete README ↗</a><a class="text-link" href="https://github.com/zayeralam/rewind-ai/tree/main/examples" target="_blank" rel="noopener noreferrer">Browse runnable examples ↗</a></div>
-    </section>
-
-    <section class="shell contact" id="contact">
-      <div><h2>Questions or collaboration?</h2><p>Contact the project owner or explore the source code and contribute on GitHub.</p></div>
-      <div class="contact-actions">
-        <a class="button secondary" href="mailto:zayeralam09@gmail.com?subject=Rewind%20AI%20project">Contact owner ↗</a>
-        <a class="button secondary" href="https://github.com/zayeralam" target="_blank" rel="noopener noreferrer">GitHub profile ↗</a>
-      </div>
-    </section>
-  </main>
-
-  <footer class="shell footer">
-    <span>© <span id="year"></span> Rewind AI · Open-source developer tooling</span>
-    <div class="footer-links"><a href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">Repository</a><a href="https://pypi.org/project/rewind-ai-runtime/" target="_blank" rel="noopener noreferrer">PyPI</a><a href="mailto:zayeralam09@gmail.com">Email owner</a></div>
-  </footer>
-
-  <script>
-    (function () {
-      "use strict";
-      const loader = document.getElementById("loader");
-      let loaderHidden = false;
-      function hideLoader() {
-        if (loaderHidden) return;
-        loaderHidden = true;
-        loader.classList.add("hidden");
-        document.body.classList.remove("loading");
-      }
-      window.addEventListener("load", hideLoader, { once: true });
-      window.setTimeout(hideLoader, 1800);
-
-      document.getElementById("year").textContent = String(new Date().getFullYear());
-
-      const output = document.getElementById("console-output");
-      const state = document.getElementById("console-state");
-      const events = document.getElementById("events");
-      const replayButton = document.getElementById("replay-demo");
-      const runButton = document.getElementById("run-demo");
-      const initialText = "This page includes a small interactive illustration.\n\nChoose “Run example” to inspect a sample failure, then select “Show replay” to see the revised path.";
-
-      function renderEvents(mode) {
-        const rows = mode === "idle"
-          ? [["1", "Request received", "Research task enters the agent.", ""], ["2", "Sources collected", "The example prepares source data.", ""], ["3", "Findings extracted", "The agent prepares its response.", ""], ["4", "Ready to inspect", "Run the walkthrough to reveal a simulated failure.", ""]]
-          : mode === "failed"
-          ? [["✓", "Request received", "Research task accepted.", "complete"], ["✓", "Sources collected", "Example source data prepared.", "complete"], ["✓", "Findings extracted", "Response data prepared.", "complete"], ["!", "Invalid JSON response", "The sample run stops at parsing.", "failed"]]
-          : [["✓", "Request received", "Original task context represented.", "complete"], ["✓", "Sources collected", "Earlier steps represented as cached.", "complete"], ["✓", "Findings extracted", "Earlier steps represented as cached.", "complete"], ["↻", "Corrected response", "A revised path is illustrated.", "complete"]];
-        events.replaceChildren();
-        rows.forEach(function (row) {
-          const item = document.createElement("div");
-          item.className = "event" + (row[3] ? " " + row[3] : "");
-          const icon = document.createElement("span");
-          icon.className = "event-icon";
-          icon.textContent = row[0];
-          const body = document.createElement("div");
-          const title = document.createElement("div");
-          title.className = "event-title";
-          title.textContent = row[1];
-          const detail = document.createElement("div");
-          detail.className = "event-detail";
-          detail.textContent = row[2];
-          body.append(title, detail);
-          item.append(icon, body);
-          events.append(item);
-        });
-      }
-
-      runButton.addEventListener("click", function () {
-        output.textContent = [
-          "[ILLUSTRATIVE FAILURE]",
-          "example: research_agent",
-          "",
-          "[1] Request received",
-          "[2] Sources collected",
-          "[3] Findings extracted",
-          "[4] JSON parsing failed",
-          "    Reason: malformed example response",
-          "",
-          "The sample run is now ready for inspection.",
-          "Choose Show replay to view a corrected path."
-        ].join("\n");
-        state.textContent = "FAILED · ILLUSTRATION";
-        replayButton.disabled = false;
-        runButton.disabled = true;
-        renderEvents("failed");
-      });
-
-      replayButton.addEventListener("click", function () {
-        output.textContent = [
-          "[ILLUSTRATIVE REPLAY]",
-          "example: research_agent",
-          "",
-          "[1] Original request context",
-          "[2] Earlier step represented as cached",
-          "[3] Earlier step represented as cached",
-          "[4] Corrected response illustrated",
-          "",
-          "Illustration complete.",
-          "",
-          "No actual runtime replay was executed in this browser."
-        ].join("\n");
-        state.textContent = "REPLAY · ILLUSTRATION";
-        replayButton.disabled = true;
-        runButton.disabled = false;
-        renderEvents("replayed");
-      });
-
-      document.getElementById("reset-demo").addEventListener("click", function () {
-        output.textContent = initialText;
-        state.textContent = "READY";
-        replayButton.disabled = true;
-        runButton.disabled = false;
-        renderEvents("idle");
-      });
-
-      function fallbackCopy(text) {
-        const area = document.createElement("textarea");
-        area.value = text;
-        area.setAttribute("readonly", "");
-        area.style.position = "fixed";
-        area.style.opacity = "0";
-        document.body.append(area);
-        area.select();
-        let copied = false;
-        try { copied = document.execCommand("copy"); } catch (_) { copied = false; }
-        area.remove();
-        return copied;
-      }
-
-      document.querySelectorAll(".copy").forEach(function (button) {
-        button.addEventListener("click", async function () {
-          const code = button.parentElement.querySelector("code");
-          const text = code ? code.textContent : "";
-          let copied = false;
-          try {
-            if (navigator.clipboard && window.isSecureContext) {
-              await navigator.clipboard.writeText(text);
-              copied = true;
-            } else {
-              copied = fallbackCopy(text);
-            }
-          } catch (_) {
-            copied = fallbackCopy(text);
-          }
-          const oldLabel = button.textContent;
-          button.textContent = copied ? "Copied" : "Select and copy";
-          window.setTimeout(function () { button.textContent = oldLabel; }, 1500);
-        });
-      });
-    })();
-  </script>
+This is a browser simulation, not a running Python/Rust process.</pre></div>
+<div class="controls"><button class="button primary" id="run" type="button">Run failing example</button><button class="button secondary" id="replay" type="button" disabled>Replay from step 2</button><button class="button secondary" id="reset" type="button">Reset</button></div>
+<p class="disclaimer">The controls simulate the flow in your browser. They do not execute the Python package, access a local WAL database, or claim a real run ID. To run the actual example, use the developer guide below.</p>
+</div></div></div>
+</section>
+<section class="shell section" aria-labelledby="how-title"><div class="section-head"><div class="eyebrow">The workflow</div><h2 id="how-title">Keep the useful work. Fix the broken step.</h2><p>Rewind AI is built around a local execution record: capture what happened, inspect the trace, then fork from a selected step.</p></div>
+<div class="feature-grid"><article class="feature"><div class="feature-num">01 / RECORD</div><h3>Capture the run</h3><p>Record LLM responses and tool-call activity in a local SQLite write-ahead log.</p></article><article class="feature"><div class="feature-num">02 / INSPECT</div><h3>Find the failure</h3><p>List recorded runs and inspect ordered events to locate the step that needs attention.</p></article><article class="feature"><div class="feature-num">03 / FORK</div><h3>Explore a new path</h3><p>Replay a recorded prefix, apply an override at the fork step, and continue from there.</p></article></div>
+</section>
+<section class="shell section" id="guide"><div class="section-head"><div class="eyebrow">Developer guide</div><h2>Run the real example locally.</h2><p>These commands use the repository's mocked example. It does not require an external model API key.</p></div>
+<div class="guide"><div class="guide-top"><span class="guide-title">REWIND AI / QUICKSTART</span><span class="guide-caption">Python · CLI · local WAL</span></div><div class="guide-content">
+<article class="lesson"><span class="step">01</span><div><h3>Install the published package</h3><p>Install the current Python distribution from PyPI.</p><div class="codebox"><pre><code>python -m pip install rewind-ai-runtime</code></pre><button class="copy" type="button">COPY</button></div><div class="links"><a class="text-link" href="https://pypi.org/project/rewind-ai-runtime/" target="_blank" rel="noopener noreferrer">PyPI package ↗</a></div></div></article>
+<article class="lesson"><span class="step">02</span><div><h3>Clone the source repository</h3><p>Get the example script and the project source.</p><div class="codebox"><pre><code>git clone https://github.com/zayeralam/rewind-ai.git
+cd rewind-ai</code></pre><button class="copy" type="button">COPY</button></div></div></article>
+<article class="lesson"><span class="step">03</span><div><h3>Run the no-key failure example</h3><p>The mock LLM returns malformed JSON for the final summary prompt. The script records the run and reports a failure at step 2.</p><div class="codebox"><pre><code>python examples/failing_agent_demo.py</code></pre><button class="copy" type="button">COPY</button></div><p class="note">Keep the run_id printed by the script. The command exits with a failure status after recording the failed run.</p></div></article>
+<article class="lesson"><span class="step">04</span><div><h3>List and inspect the recorded run</h3><p>Use the exact run ID printed by your previous command.</p><div class="codebox"><pre><code>rewind list
+rewind inspect YOUR_RUN_ID</code></pre><button class="copy" type="button">COPY</button></div><p class="note">Replace YOUR_RUN_ID with the actual value printed in your terminal.</p></div></article>
+<article class="lesson"><span class="step">05</span><div><h3>Fork from the failed step</h3><p>The CLI accepts a JSON override and launches the same example in replay mode. Replace the run ID before running.</p><div class="codebox"><pre><code>rewind replay YOUR_RUN_ID --fork-step 2 --override '{"summary":"Recovered summary","citations":["source-a","source-b"]}' --cmd "python examples/failing_agent_demo.py"</code></pre><button class="copy" type="button">COPY</button></div><p class="note">The fork point is step 2, matching the failure reported by this example. Replay uses the recorded run and local database.</p></div></article>
+<article class="lesson"><span class="step">06</span><div><h3>Explore the OpenAI-backed example</h3><p>For a real API-backed integration, install the optional client dependency and configure your API key in your local environment.</p><div class="codebox"><pre><code>python -m pip install openai</code></pre><button class="copy" type="button">COPY</button></div><p class="note">The OpenAI example is separate from the no-key browser walkthrough. Never paste API keys into this website or commit them to Git.</p><div class="links"><a class="text-link" href="https://github.com/zayeralam/rewind-ai/blob/main/examples/openai_agent_rewind.py" target="_blank" rel="noopener noreferrer">OpenAI example source ↗</a><a class="text-link" href="https://github.com/zayeralam/rewind-ai#readme" target="_blank" rel="noopener noreferrer">Full README ↗</a></div></div></article>
+</div></div>
+<div class="links"><a class="text-link" href="https://github.com/zayeralam/rewind-ai/tree/main/examples" target="_blank" rel="noopener noreferrer">Browse examples ↗</a><a class="text-link" href="https://github.com/zayeralam/rewind-ai/tree/main/docs" target="_blank" rel="noopener noreferrer">Website source ↗</a></div>
+</section>
+<section class="shell contact" id="contact"><div><h2>Build with the source.</h2><p>Read the implementation, report an issue, or contact the project owner.</p></div><div class="contact-actions"><a class="button secondary" href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">SOURCE ↗</a><a class="button secondary" href="mailto:zayeralam09@gmail.com?subject=Rewind%20AI">CONTACT ↗</a></div></section>
+</main>
+<footer class="shell footer"><span>© <span id="year"></span> Rewind AI · Open-source developer tooling</span><div class="footer-links"><a href="https://github.com/zayeralam/rewind-ai" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://pypi.org/project/rewind-ai-runtime/" target="_blank" rel="noopener noreferrer">PyPI</a><a href="mailto:zayeralam09@gmail.com">Email</a></div></footer>
+<script>
+(function(){
+"use strict";
+const loader=document.getElementById("loader");
+function hideLoader(){loader.classList.add("hidden")}
+window.addEventListener("load",hideLoader,{once:true});
+window.setTimeout(hideLoader,1400);
+document.getElementById("year").textContent=String(new Date().getFullYear());
+const output=document.getElementById("output"),status=document.getElementById("status"),events=document.getElementById("events"),run=document.getElementById("run"),replay=document.getElementById("replay");
+const idleText="Ready to explore the example.\n\nRun the failing example to see the JSON parse failure at step 2.\nThen replay from step 2 to inspect the recovered path.\n\nThis is a browser simulation, not a running Python/Rust process.";
+function render(mode){
+const rows=mode==="failed"?[
+["✓","Find sources","Mock returns {\"sources\":[\"source-a\",\"source-b\"]}.","done"],
+["✓","Extract findings","Mock returns research notes.","done"],
+["!","Summarize as JSON","Malformed JSON is rejected by json.loads at step 2.","failed"]
+]:mode==="replayed"?[
+["✓","Find sources","Recorded prefix represented as replayed.","done"],
+["✓","Extract findings","Recorded prefix represented as replayed.","done"],
+["↻","Recovered summary","Valid summary and citations represented at the fork.","done"]
+]:[
+["01","Find sources","Mock response returns source-a and source-b.",""],
+["02","Extract findings","Mock response returns research notes.",""],
+["03","Summarize as JSON","The example returns malformed JSON at this step.",""]
+];
+events.replaceChildren();
+rows.forEach(function(row){const item=document.createElement("div");item.className="event "+row[3];const icon=document.createElement("span");icon.className="event-icon";icon.textContent=row[0];const body=document.createElement("div");const title=document.createElement("div");title.className="event-title";title.textContent=row[1];const detail=document.createElement("div");detail.className="event-detail";detail.textContent=row[2];body.append(title,detail);item.append(icon,body);events.append(item)});
+}
+run.addEventListener("click",function(){
+output.textContent=[
+"$ python examples/failing_agent_demo.py",
+"run_id=<generated locally by the SDK>",
+"mode=LIVE",
+"research notes: Research complete",
+"",
+"agent failed on step 2: invalid JSON",
+"Replay with --fork-step 2 and a valid --override JSON payload.",
+"",
+"[SIMULATED IN THIS BROWSER]",
+"No Python process or local database was started."
+].join("\n");
+status.textContent="FAILED · STEP 2";status.className="status fail";run.disabled=true;replay.disabled=false;render("failed");
+});
+replay.addEventListener("click",function(){
+output.textContent=[
+"$ rewind replay YOUR_RUN_ID --fork-step 2 --override '<valid JSON>' --cmd \"python examples/failing_agent_demo.py\"",
+"",
+"[SIMULATED REPLAY]",
+"step 0  cached prefix",
+"step 1  cached prefix",
+"step 2  corrected fork payload",
+"",
+"final result: {\"citations\":[\"source-a\",\"source-b\"],\"summary\":\"Recovered summary\"}",
+"replay completed; cached prefix and fork override avoided the mock LLM.",
+"",
+"[SIMULATED IN THIS BROWSER]",
+"Run the command in the developer guide for an actual local replay."
+].join("\n");
+status.textContent="RECOVERED · SIMULATION";status.className="status ok";replay.disabled=true;run.disabled=false;render("replayed");
+});
+document.getElementById("reset").addEventListener("click",function(){output.textContent=idleText;status.textContent="READY";status.className="status";run.disabled=false;replay.disabled=true;render("idle")});
+function fallbackCopy(value){const area=document.createElement("textarea");area.value=value;area.setAttribute("readonly","");area.style.position="fixed";area.style.opacity="0";document.body.append(area);area.select();let ok=false;try{ok=document.execCommand("copy")}catch(error){ok=false}area.remove();return ok}
+document.querySelectorAll(".copy").forEach(function(button){button.addEventListener("click",async function(){const code=button.parentElement.querySelector("code");const value=code?code.textContent:"";let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(value);ok=true}else{ok=fallbackCopy(value)}}catch(error){ok=fallbackCopy(value)}const previous=button.textContent;button.textContent=ok?"COPIED":"COPY FAILED";window.setTimeout(function(){button.textContent=previous},1400)})});
+})();
+</script>
 </body>
 </html>
