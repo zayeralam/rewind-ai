@@ -1,0 +1,276 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0d1117">
+  <title>Rewind AI — Interactive Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #3fb950;
+      --red: #f85149;
+      --purple: #bc8cff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+
+    .container {
+      width: min(960px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 64px 0;
+    }
+
+    .eyebrow {
+      color: var(--green);
+      font-size: 12px;
+      letter-spacing: 2px;
+      font-weight: 700;
+    }
+
+    h1 {
+      font-size: clamp(36px, 7vw, 64px);
+      line-height: 1.05;
+      letter-spacing: -2px;
+      margin: 16px 0;
+    }
+
+    h1 span { color: var(--purple); }
+
+    .intro {
+      max-width: 650px;
+      color: var(--muted);
+      font-size: 17px;
+    }
+
+    .panel {
+      margin-top: 36px;
+      padding: 24px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .panel h2 { margin-top: 0; font-size: 19px; }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 22px 0;
+    }
+
+    .step {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 15px;
+      background: #0d1117;
+    }
+
+    .step strong { display: block; font-size: 14px; }
+    .step small { color: var(--muted); }
+
+    .terminal {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+    }
+
+    .terminal-head {
+      padding: 10px 15px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    #output {
+      padding: 18px;
+      min-height: 190px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: 13px/1.8 Consolas, monospace;
+      color: #c9d1d9;
+    }
+
+    .error { color: var(--red); }
+    .success { color: var(--green); }
+    .purple { color: var(--purple); }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 11px 17px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #21262d;
+      color: var(--text);
+    }
+
+    button.primary {
+      background: #238636;
+      border-color: #238636;
+      color: white;
+    }
+
+    button:hover { filter: brightness(1.15); }
+    button:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+
+    .note {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 15px;
+    }
+
+    .footer {
+      border-top: 1px solid var(--border);
+      margin-top: 55px;
+      padding-top: 22px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    a { color: #58a6ff; }
+
+    @media (max-width: 650px) {
+      .steps { grid-template-columns: 1fr; }
+      .panel { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="eyebrow">DEVELOPER INFRASTRUCTURE / INTERACTIVE WALKTHROUGH</div>
+
+    <h1>Debug. Rewind.<br><span>Recover.</span></h1>
+
+    <p class="intro">
+      AI agent failures shouldn't force developers to repeat every
+      previous step. Explore how Rewind AI's recording and replay
+      workflow is designed to help investigate failed agent runs.
+    </p>
+
+    <section class="panel">
+      <h2>Explore a Rewind AI run</h2>
+      <p class="intro">
+        This browser-based walkthrough illustrates the workflow using
+        a simulated research agent. It does not execute the Python
+        or Rust runtime.
+      </p>
+
+      <div class="steps">
+        <div class="step">
+          <strong>01 / Record</strong>
+          <small>Capture agent steps</small>
+        </div>
+        <div class="step">
+          <strong>02 / Inspect</strong>
+          <small>Find the failed step</small>
+        </div>
+        <div class="step">
+          <strong>03 / Replay</strong>
+          <small>Illustrate recovery</small>
+        </div>
+      </div>
+
+      <div class="terminal">
+        <div class="terminal-head">● REWIND AI / DEMO CONSOLE</div>
+        <div id="output" aria-live="polite">Ready.
+Choose "Run simulated failure" to explore the example.</div>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="run">▶ Run simulated failure</button>
+        <button id="replay">↻ Simulate replay</button>
+        <button id="reset">Reset</button>
+      </div>
+
+      <p class="note">
+        Demonstration only: output is generated in your browser.
+        For the actual runtime, install the Python package and run
+        the examples from the source repository.
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2>Explore the actual project</h2>
+      <p>
+        Rewind AI is an open-source project focused on local
+        execution recording, time-travel replay and runtime guardrails.
+      </p>
+      <p>
+        <a href="https://github.com/zayeralam/rewind-ai">
+          View source code on GitHub →
+        </a>
+      </p>
+      <p>
+        <a href="https://pypi.org/project/rewind-ai-runtime/">
+          View package on PyPI →
+        </a>
+      </p>
+    </section>
+
+    <footer class="footer">
+      Built around the Rewind AI open-source project.
+      <br>
+      <a href="https://github.com/zayeralam">GitHub profile</a>
+    </footer>
+  </main>
+
+  <script>
+    const output = document.getElementById("output");
+
+    document.getElementById("run").addEventListener("click", () => {
+      output.innerHTML =
+        '<span class="success">[LIVE SIMULATION]</span>\n' +
+        'run_id=demo-research-001\n' +
+        'mode=LIVE\n\n' +
+        '[Step 0] Research question received.\n' +
+        '[Step 1] Sources collected.\n' +
+        '[Step 2] Findings extracted.\n' +
+        '<span class="error">[Step 3] JSON parsing failed.</span>\n' +
+        '<span class="error">Agent run interrupted: invalid JSON.</span>\n\n' +
+        'Recorded steps are available for inspection in this walkthrough.';
+    });
+
+    document.getElementById("replay").addEventListener("click", () => {
+      output.innerHTML =
+        '<span class="purple">[REPLAY SIMULATION]</span>\n' +
+        'run_id=demo-research-001\n' +
+        'mode=REPLAY\n\n' +
+        '[Step 0] Cached prefix illustrated.\n' +
+        '[Step 1] Cached prefix illustrated.\n' +
+        '[Step 2] Cached prefix illustrated.\n' +
+        '<span class="success">[Step 3] Corrected summary illustrated.</span>\n\n' +
+        '<span class="success">Demonstration recovery completed.</span>\n\n' +
+        'This is a browser simulation, not an actual runtime replay.';
+    });
+
+    document.getElementById("reset").addEventListener("click", () => {
+      output.textContent =
+        'Ready.\nChoose "Run simulated failure" to explore the example.';
+    });
+  </script>
+</body>
+</html>
