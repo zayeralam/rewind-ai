@@ -32,7 +32,16 @@ Multi-step AI agents fail unpredictably—a single hallucinated JSON output or b
 pip install rewind-ai-runtime
 ```
 
-#### 2. Wrap Your Agent (OpenAI / LangGraph / Custom Python)
+#### 2. Run an Existing Python Agent
+```bash
+rewind run -- python examples/zero_code_agent.py
+```
+
+`rewind run` injects a small `sitecustomize.py` shim into Python child processes.
+It automatically records supported OpenAI and Anthropic SDK calls in the local
+SQLite WAL; either SDK can be absent without preventing the script from running.
+
+#### 3. Or Wrap Your Agent (OpenAI / LangGraph / Custom Python)
 ```python
 from openai import OpenAI
 from rewind_ai import trace, wrap_llm
@@ -48,7 +57,7 @@ def plan(goal: str) -> str:
     return res.choices[0].message.content
 ```
 
-#### 3. Rewind & Fork a Failed Run
+#### 4. Rewind, Fork, or Run a CI Regression Check
 ```bash
 # Inspect all recorded runs and failed steps
 rewind list
@@ -56,7 +65,13 @@ rewind inspect <RUN_ID>
 
 # Fork from step 1 with a corrected payload — Steps 0..1 replay from local WAL in <0.5ms
 rewind replay <RUN_ID> --fork-step 1 --override '{"action":"search_docs","query":"rewind-ai"}' --cmd "python examples/openai_agent_rewind.py"
+
+# Re-run a baseline from the local WAL and enforce regression checks
+rewind ci --baseline <RUN_ID> --cmd "python examples/zero_code_agent.py" --strict-tools
 ```
+`rewind ci` exits with status 1 if the command fails, a guardrail blocks an
+operation, strict tool trajectories differ, or recorded replay-call overhead
+exceeds `--max-latency-ms` (0.5 ms by default).
 
 👉 See full runnable examples in [`examples/openai_agent_rewind.py`](examples/openai_agent_rewind.py) and [`examples/failing_agent_demo.py`](examples/failing_agent_demo.py).
 
@@ -78,5 +93,5 @@ rewind replay <RUN_ID> --fork-step 1 --override '{"action":"search_docs","query"
 
 ### 🗺️ Roadmap (Open-Source Core → Enterprise Cloud)
 * [x] **v0.1.1 (Live on PyPI):** Rust + PyO3 core engine, local SQLite WAL event sourcing, deterministic step forking CLI, and sub-millisecond guardrails.
-* [ ] **v0.2.0 (Next):** One-line native adapters for **LangGraph**, **CrewAI**, and **Anthropic SDK**, plus `pytest` CI/CD regression assertions for agent trajectories.
+* [x] **v0.2.0:** Zero-code OpenAI/Anthropic interception with `rewind run`, local WAL regression checks with `rewind ci`, and deterministic replay coverage.
 * [ ] **Cloud Platform (In Development):** Team trace sharing, production incident replay hooks, and SOC2-compliant audit trails for enterprise AI teams.

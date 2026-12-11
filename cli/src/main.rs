@@ -1,14 +1,19 @@
 use clap::{Parser, Subcommand};
 use colored::Colorize;
 use comfy_table::{presets::UTF8_FULL, Attribute, Cell, Color, ContentArrangement, Table};
-use rewind_core::models::{RewindError, TraceEvent};
+use rewind_core::models::{RewindError, StepKind, TraceEvent};
 use rewind_core::wal::WalStore;
+use std::collections::HashSet;
 use std::env;
 use std::error::Error;
+use std::ffi::{OsStr, OsString};
 use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::Path;
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, ExitStatus};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const DEFAULT_MAX_LATENCY_MS: f64 = 0.5;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -43,6 +48,27 @@ enum Commands {
         /// Python agent command to execute.
         #[arg(long)]
         cmd: String,
+    },
+    /// Run a command with automatic Python LLM interception.
+    Run {
+        /// Program and arguments to execute, after `--`.
+        #[arg(required = true, num_args = 1.., trailing_var_arg = true, allow_hyphen_values = true)]
+        command: Vec<OsString>,
+    },
+    /// Replay a baseline run and check for agent regressions.
+    Ci {
+        /// Baseline run identifier in the local WAL.
+        #[arg(long)]
+        baseline: String,
+        /// Program and arguments to execute without shell interpretation.
+        #[arg(long)]
+        cmd: String,
+        /// Maximum aggregate replay-call overhead in milliseconds.
+        #[arg(long)]
+        max_latency_ms: Option<f64>,
+        /// Require the recorded tool-call sequence and arguments to match.
+        #[arg(long)]
+        strict_tools: bool,
     },
 }
 
@@ -103,23 +129,278 @@ fn run(cli: Cli) -> Result<Option<ExitCode>, Box<dyn Error>> {
 
             let (program, arguments) = parse_command(&cmd)?;
             record_replay_audit(&database_path, &run_id, fork_step, &program, &arguments)?;
-            let status = Command::new(program)
+            let mut command = Command::new(&program);
+            command
                 .args(arguments)
                 .env("REWIND_MODE", "REPLAY")
                 .env("REWIND_RUN_ID", run_id)
                 .env("REWIND_FORK_STEP", fork_step.to_string())
                 .env("REWIND_OVERRIDE", override_json)
-                .env("REWIND_AI_DB", database_path)
-                .status()?;
-            let exit_code = status
-                .code()
-                .and_then(|code| u8::try_from(code).ok())
-                .map(ExitCode::from)
-                .unwrap_or(ExitCode::FAILURE);
+                .env("REWIND_AI_DB", database_path);
+            let _shim = add_python_shim(&mut command, OsStr::new(&program))?;
+            let status = command.status()?;
+            let exit_code = status_exit_code(status);
             return Ok(Some(exit_code));
+        }
+        Commands::Run { command } => {
+            let mut command = command.into_iter();
+            let Some(program) = command.next() else {
+                return Err("rewind run requires a command after `--`".into());
+            };
+            let database_path = database_path()?;
+            let mut child = Command::new(&program);
+            child
+                .args(command)
+                .env("REWIND_MODE", "LIVE")
+                .env("REWIND_AI_DB", database_path)
+                .env_remove("REWIND_RUN_ID")
+                .env_remove("REWIND_FORK_STEP")
+                .env_remove("REWIND_OVERRIDE");
+            let _shim = add_python_shim(&mut child, &program)?;
+            return Ok(Some(status_exit_code(child.status()?)));
+        }
+        Commands::Ci {
+            baseline,
+            cmd,
+            max_latency_ms,
+            strict_tools,
+        } => {
+            let maximum_latency_ms = max_latency_ms.unwrap_or(DEFAULT_MAX_LATENCY_MS);
+            if !maximum_latency_ms.is_finite() || maximum_latency_ms < 0.0 {
+                return Err("--max-latency-ms must be a finite, non-negative number".into());
+            }
+            let database_path = database_path()?;
+            if !database_path.exists() {
+                return Err(
+                    format!("WAL database does not exist: {}", database_path.display()).into(),
+                );
+            }
+            let store = WalStore::open(&database_path)?;
+            if !store
+                .list_runs()?
+                .iter()
+                .any(|run| run.run_id.as_str() == baseline)
+            {
+                return Err(
+                    format!("baseline run was not found in the local WAL: {baseline}").into(),
+                );
+            }
+            let baseline_events = store.get_run_events(&baseline)?;
+            let existing_runs: HashSet<String> = store
+                .list_runs()?
+                .into_iter()
+                .map(|run| run.run_id.0)
+                .collect();
+            let (program, arguments) = parse_command(&cmd)?;
+            let mut child = Command::new(&program);
+            child
+                .args(arguments)
+                .env("REWIND_MODE", "REPLAY")
+                .env("REWIND_RUN_ID", &baseline)
+                .env("REWIND_AI_DB", &database_path)
+                .env_remove("REWIND_FORK_STEP")
+                .env_remove("REWIND_OVERRIDE");
+            let _shim = add_python_shim(&mut child, OsStr::new(&program))?;
+            let child_status = child.status()?;
+            let new_run_ids: Vec<String> = store
+                .list_runs()?
+                .into_iter()
+                .map(|run| run.run_id.0)
+                .filter(|run_id| !existing_runs.contains(run_id))
+                .collect();
+            let mut replay_events = Vec::new();
+            for run_id in &new_run_ids {
+                replay_events.extend(store.get_run_events(run_id)?);
+            }
+            let guardrail_violations = replay_events
+                .iter()
+                .filter(|event| event.kind == StepKind::GuardrailBlock)
+                .count();
+            let replay_latency_us = replay_events
+                .iter()
+                .map(|event| event.latency_us)
+                .fold(0_u64, u64::saturating_add);
+
+            let mut checks = vec![
+                CiCheck::new(
+                    "Command",
+                    child_status.success(),
+                    status_description(child_status),
+                ),
+                CiCheck::new(
+                    "Replay trace",
+                    !new_run_ids.is_empty(),
+                    format!("{} recorded run(s)", new_run_ids.len()),
+                ),
+                CiCheck::new(
+                    "Guardrail violations",
+                    guardrail_violations == 0,
+                    format!("{guardrail_violations} detected"),
+                ),
+            ];
+            if strict_tools {
+                let expected_tools = tool_trajectory(&baseline_events);
+                let actual_tools = tool_trajectory(&replay_events);
+                checks.push(CiCheck::new(
+                    "Strict tools",
+                    expected_tools == actual_tools,
+                    format!(
+                        "{} baseline / {} replayed tool call(s)",
+                        expected_tools.len(),
+                        actual_tools.len()
+                    ),
+                ));
+            }
+            let replay_latency_ms = replay_latency_us as f64 / 1_000.0;
+            checks.push(CiCheck::new(
+                "Replay overhead",
+                replay_latency_ms <= maximum_latency_ms,
+                format!("{replay_latency_ms:.3} ms / {maximum_latency_ms:.3} ms maximum"),
+            ));
+
+            let passed = checks.iter().all(|check| check.passed);
+            print_ci_summary(&checks, passed);
+            return Ok(Some(if passed {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(1)
+            }));
         }
     }
     Ok(None)
+}
+
+#[derive(Debug)]
+struct CiCheck {
+    name: &'static str,
+    passed: bool,
+    details: String,
+}
+
+impl CiCheck {
+    fn new(name: &'static str, passed: bool, details: String) -> Self {
+        Self {
+            name,
+            passed,
+            details,
+        }
+    }
+}
+
+fn print_ci_summary(checks: &[CiCheck], passed: bool) {
+    let mut table = Table::new();
+    table
+        .load_preset(UTF8_FULL)
+        .set_content_arrangement(ContentArrangement::Dynamic)
+        .set_header(vec!["Check", "Result", "Details"]);
+    for check in checks {
+        table.add_row(vec![
+            Cell::new(check.name),
+            Cell::new(if check.passed { "PASS" } else { "FAIL" }).fg(if check.passed {
+                Color::Green
+            } else {
+                Color::Red
+            }),
+            Cell::new(&check.details),
+        ]);
+    }
+    println!("{table}");
+    println!(
+        "{}",
+        if passed {
+            "CI PASS".green().bold()
+        } else {
+            "CI REGRESSION".red().bold()
+        }
+    );
+}
+
+fn tool_trajectory(events: &[TraceEvent]) -> Vec<(String, String)> {
+    events
+        .iter()
+        .filter(|event| event.kind == StepKind::ToolCall)
+        .map(|event| (event.step_hash.0.clone(), event.payload_json.clone()))
+        .collect()
+}
+
+fn status_description(status: ExitStatus) -> String {
+    match status.code() {
+        Some(code) => format!("child exited with code {code}"),
+        None => "child terminated without an exit code".to_owned(),
+    }
+}
+
+fn status_exit_code(status: ExitStatus) -> ExitCode {
+    status
+        .code()
+        .and_then(|code| u8::try_from(code).ok())
+        .map(ExitCode::from)
+        .unwrap_or(ExitCode::FAILURE)
+}
+
+fn is_python_executable(program: &OsStr) -> bool {
+    let executable = Path::new(program)
+        .file_name()
+        .unwrap_or(program)
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    let executable = executable.strip_suffix(".exe").unwrap_or(&executable);
+    if executable == "py" {
+        return true;
+    }
+    let Some(suffix) = executable.strip_prefix("python") else {
+        return false;
+    };
+    suffix.is_empty()
+        || suffix
+            .chars()
+            .all(|character| character.is_ascii_digit() || character == '.')
+}
+
+fn add_python_shim(command: &mut Command, program: &OsStr) -> io::Result<Option<PythonShim>> {
+    if !is_python_executable(program) {
+        return Ok(None);
+    }
+    let shim = PythonShim::new()?;
+    let mut paths = vec![shim.directory.clone()];
+    if let Some(existing) = env::var_os("PYTHONPATH") {
+        paths.extend(env::split_paths(&existing));
+    }
+    let python_path = env::join_paths(paths).map_err(io::Error::other)?;
+    command.env("PYTHONPATH", python_path);
+    Ok(Some(shim))
+}
+
+struct PythonShim {
+    directory: std::path::PathBuf,
+    file: std::path::PathBuf,
+}
+
+impl PythonShim {
+    fn new() -> io::Result<Self> {
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(io::Error::other)?
+            .as_nanos();
+        let directory = env::temp_dir().join(format!(
+            "rewind-sitecustomize-{}-{timestamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir(&directory)?;
+        let file = directory.join("sitecustomize.py");
+        if let Err(error) = std::fs::write(&file, include_str!("../sitecustomize.py")) {
+            let _ = std::fs::remove_dir(&directory);
+            return Err(error);
+        }
+        Ok(Self { directory, file })
+    }
+}
+
+impl Drop for PythonShim {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.file);
+        let _ = std::fs::remove_dir(&self.directory);
+    }
 }
 
 fn parse_override_json(value: &str) -> Result<serde_json::Value, RewindError> {
@@ -294,8 +575,10 @@ fn format_latency(microseconds: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        format_latency, parse_command, parse_override_json, record_replay_audit, truncate,
+        format_latency, is_python_executable, parse_command, parse_override_json,
+        record_replay_audit, truncate,
     };
+    use std::ffi::OsStr;
     use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -310,6 +593,16 @@ mod tests {
     fn latency_uses_readable_units() {
         assert_eq!(format_latency(999), "999 us");
         assert_eq!(format_latency(1_250), "1.25 ms");
+    }
+
+    #[test]
+    fn python_detection_handles_common_executable_names_and_paths() {
+        assert!(is_python_executable(OsStr::new("python")));
+        assert!(is_python_executable(OsStr::new("python3.12")));
+        assert!(is_python_executable(OsStr::new(r"C:\Python\python.exe")));
+        assert!(is_python_executable(OsStr::new("py.exe")));
+        assert!(!is_python_executable(OsStr::new("python-agent")));
+        assert!(!is_python_executable(OsStr::new("node")));
     }
 
     #[test]

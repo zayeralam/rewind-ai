@@ -1,4 +1,6 @@
 import asyncio
+import json
+import sqlite3
 import time
 
 import rewind_ai
@@ -86,6 +88,26 @@ def test_tool_guardrails_and_trace_decorators_support_sync_and_async(tmp_path):
     engine.flush()
 
 
+def test_guardrail_blocks_are_persisted_for_ci_reporting(tmp_path):
+    database_path = tmp_path / "guardrail.sqlite3"
+    engine = rewind_ai.init_live(database_path)
+
+    @rewind_ai.tool(name="rm -rf", engine=engine)
+    def blocked_tool(command):
+        raise AssertionError("a blocked tool must not execute")
+
+    with pytest.raises(ValueError, match="guardrail denied"):
+        blocked_tool("/")
+    run_id = engine.run_id()
+    engine.flush()
+
+    with sqlite3.connect(database_path) as connection:
+        rows = connection.execute(
+            "SELECT kind FROM trace_events WHERE run_id = ?", (run_id,)
+        ).fetchall()
+    assert [json.loads(row[0]) for row in rows] == ["GuardrailBlock"]
+
+
 def test_tool_replay_returns_recorded_result_without_running_tool(tmp_path):
     database_path = tmp_path / "tools.sqlite3"
     calls = []
@@ -100,6 +122,21 @@ def test_tool_replay_returns_recorded_result_without_running_tool(tmp_path):
     assert side_effect("first") == {"saved": "first"}
     run_id = live_engine.run_id()
     live_engine.flush()
+    with sqlite3.connect(database_path) as connection:
+        payload_json = connection.execute(
+            "SELECT payload_json FROM trace_events WHERE run_id = ? AND step_index = 0",
+            (run_id,),
+        ).fetchone()[0]
+    payload = json.loads(payload_json)
+    assert payload["schema"] == {
+        "name": "side_effect",
+        "parameters": {
+            "type": "object",
+            "properties": {"value": {"type": "string"}},
+            "required": ["value"],
+            "additionalProperties": False,
+        },
+    }
 
     replay_engine = rewind_ai.init_replay(run_id, database_path)
 

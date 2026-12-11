@@ -24,14 +24,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run Rust tests
-        run: cargo test --workspace
-
-      - name: Build extension and run Python tests
+      - name: Build extension and run Rust/Python tests
         shell: bash
         run: |
           python -m venv .venv
           source .venv/bin/activate
           python -m pip install --upgrade pip maturin pytest
           maturin develop
-          pytest
+          cargo test --workspace
+          python -m pytest

@@ -36,13 +36,20 @@ def _call_context(args, kwargs, model):
     )
 
 
-def _decode_replay(payload):
+def _decode_replay(payload, response_type=None):
     try:
         result = json.loads(payload)
     except (TypeError, json.JSONDecodeError):
         return payload
     if isinstance(result, dict) and "__rewind_exception__" in result:
         raise RuntimeError(result["__rewind_exception__"])
+    if response_type is not None and isinstance(result, dict):
+        validator = getattr(response_type, "model_validate", None)
+        if callable(validator):
+            return validator(result)
+        parser = getattr(response_type, "parse_obj", None)
+        if callable(parser):
+            return parser(result)
     return result
 
 
@@ -132,6 +139,16 @@ def _llm_cost_usd(result, model, prompt, parameters):
     return float(exact_cost)
 
 
+def _record_guardrail_violation(engine, reason, *, kind, step_hash, step_index):
+    record(
+        engine,
+        "guardrail_block",
+        {"kind": kind, "reason": str(reason)},
+        step_hash=step_hash,
+        step_index=step_index,
+    )
+
+
 def _record_llm_result(
     engine,
     result,
@@ -177,19 +194,43 @@ def _record_llm_result(
     except ValueError as error:
         post_budget_error = error
     if budget_error is not None:
+        _record_guardrail_violation(
+            engine,
+            budget_error,
+            kind="llm_budget",
+            step_hash=step_hash,
+            step_index=engine.next_step_index(),
+        )
         raise budget_error
     if post_budget_error is not None:
+        _record_guardrail_violation(
+            engine,
+            post_budget_error,
+            kind="llm_budget",
+            step_hash=step_hash,
+            step_index=engine.next_step_index(),
+        )
         raise post_budget_error
 
 
-def wrap_llm(callable_, *, model="unknown", engine=None):
+def wrap_llm(callable_, *, model="unknown", engine=None, response_type=None):
     active_engine = get_engine(engine)
 
     def invoke(args, kwargs):
         model_name, prompt, parameters = _call_context(args, kwargs, model)
         step_hash = _step_hash(model_name, prompt, parameters)
         step_index = active_engine.next_step_index()
-        active_engine.check_budget()
+        try:
+            active_engine.check_budget()
+        except ValueError as error:
+            _record_guardrail_violation(
+                active_engine,
+                error,
+                kind="llm_budget",
+                step_hash=step_hash,
+                step_index=step_index,
+            )
+            raise
         cached = active_engine.check_replay(step_index, step_hash)
         if cached is not None:
             record(
@@ -208,7 +249,7 @@ def wrap_llm(callable_, *, model="unknown", engine=None):
                 args, kwargs
             )
             if cached is not None:
-                result = _decode_replay(cached)
+                result = _decode_replay(cached, response_type)
                 active_engine.check_budget()
                 return result
             started = time.perf_counter_ns()
@@ -247,7 +288,7 @@ def wrap_llm(callable_, *, model="unknown", engine=None):
             args, kwargs
         )
         if cached is not None:
-            result = _decode_replay(cached)
+            result = _decode_replay(cached, response_type)
             active_engine.check_budget()
             return result
         started = time.perf_counter_ns()
@@ -281,11 +322,17 @@ def wrap_llm(callable_, *, model="unknown", engine=None):
     return sync_wrapper
 
 
-def _patch_target(owner, attribute, model, engine):
+def _patch_target(owner, attribute, model, engine, response_type=None):
     original = getattr(owner, attribute, None)
     if not callable(original):
         return False
-    setattr(owner, attribute, wrap_llm(original, model=model, engine=engine))
+    if getattr(original, "__rewind_llm_wrapped__", False):
+        return False
+    wrapped = wrap_llm(
+        original, model=model, engine=engine, response_type=response_type
+    )
+    wrapped.__rewind_llm_wrapped__ = True
+    setattr(owner, attribute, wrapped)
     return True
 
 
@@ -294,6 +341,26 @@ def patch_openai(client=None, *, engine=None):
         client = importlib.import_module("openai")
     engine = get_engine(engine)
     patched = 0
+    try:
+        response_type = importlib.import_module("openai.types.chat").ChatCompletion
+    except (ImportError, AttributeError):
+        response_type = None
+    try:
+        resource_completions = importlib.import_module(
+            "openai.resources.chat.completions"
+        )
+    except ModuleNotFoundError as error:
+        if error.name != "openai" and not error.name.startswith("openai.resources"):
+            raise
+        resource_completions = None
+
+    if resource_completions is not None:
+        for class_name in ("Completions", "AsyncCompletions"):
+            endpoint_class = getattr(resource_completions, class_name, None)
+            if endpoint_class is not None and _patch_target(
+                endpoint_class, "create", "openai-chat", engine, response_type
+            ):
+                patched += 1
 
     endpoints = (
         (("chat", "completions"), "create", "openai-chat"),
@@ -305,22 +372,47 @@ def patch_openai(client=None, *, engine=None):
             owner = getattr(owner, part, None)
             if owner is None:
                 break
-        if owner is not None and _patch_target(owner, attribute, model, engine):
+        if owner is not None and _patch_target(
+            owner, attribute, model, engine, response_type
+        ):
             patched += 1
 
     resources = getattr(client, "resources", None)
     resource_chat = getattr(resources, "chat", None)
-    resource_completions = getattr(resource_chat, "completions", None)
-    for class_name, model in (
-        ("Completions", "openai-chat"),
-        ("AsyncCompletions", "openai-chat"),
-    ):
-        endpoint_class = getattr(resource_completions, class_name, None)
+    nested_completions = getattr(resource_chat, "completions", None)
+    for class_name in ("Completions", "AsyncCompletions"):
+        endpoint_class = getattr(nested_completions, class_name, None)
         if endpoint_class is not None and _patch_target(
-            endpoint_class, "create", model, engine
+            endpoint_class, "create", "openai-chat", engine, response_type
         ):
             patched += 1
 
     if not patched:
         raise ValueError("no supported OpenAI completion endpoint was found")
+    return patched
+
+
+def patch_anthropic(client=None, *, engine=None):
+    if client is None:
+        client = importlib.import_module("anthropic")
+    engine = get_engine(engine)
+    resources = getattr(client, "resources", None)
+    resources_messages = getattr(resources, "messages", None)
+    if resources_messages is None:
+        resources_messages = importlib.import_module("anthropic.resources.messages")
+    response_type = getattr(getattr(client, "types", None), "Message", None)
+    if response_type is None:
+        try:
+            response_type = importlib.import_module("anthropic.types").Message
+        except (ImportError, AttributeError):
+            response_type = None
+    patched = 0
+    for class_name in ("Messages", "AsyncMessages"):
+        endpoint_class = getattr(resources_messages, class_name, None)
+        if endpoint_class is not None and _patch_target(
+            endpoint_class, "create", "anthropic-messages", engine, response_type
+        ):
+            patched += 1
+    if not patched:
+        raise ValueError("no supported Anthropic message endpoint was found")
     return patched
