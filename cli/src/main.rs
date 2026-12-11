@@ -339,10 +339,11 @@ fn status_exit_code(status: ExitStatus) -> ExitCode {
 }
 
 fn is_python_executable(program: &OsStr) -> bool {
-    let executable = Path::new(program)
-        .file_name()
-        .unwrap_or(program)
-        .to_string_lossy()
+    let raw = program.to_string_lossy();
+    let executable = raw
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(raw.as_ref())
         .to_ascii_lowercase();
     let executable = executable.strip_suffix(".exe").unwrap_or(&executable);
     if executable == "py" {
