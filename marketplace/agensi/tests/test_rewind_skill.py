@@ -1,5 +1,4 @@
 import importlib.util
-import json
 import unittest
 from pathlib import Path
 
@@ -36,8 +35,19 @@ class ReplayCommandTests(unittest.TestCase):
         with self.assertRaises(rewind_skill.SkillError):
             rewind_skill.quote_replay_command(["python", "agent.py\nwhoami"])
 
-    def test_accepts_valid_json_override(self):
-        json.loads('{"query":"safe"}')
+    def test_splits_command_with_flags_and_quoted_paths(self):
+        parsed = rewind_skill.shlex.split(
+            'python "agent folder/agent.py" --model local-test',
+            posix=True,
+        )
+        self.assertEqual(
+            parsed,
+            ["python", "agent folder/agent.py", "--model", "local-test"],
+        )
+
+    def test_rejects_unterminated_command_quotes(self):
+        with self.assertRaises(ValueError):
+            rewind_skill.shlex.split('python "unterminated', posix=True)
 
 
 if __name__ == "__main__":
