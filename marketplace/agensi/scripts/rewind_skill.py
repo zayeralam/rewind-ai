@@ -32,7 +32,7 @@ def find_rewind() -> str:
     raise SkillError(
         "The 'rewind' CLI was not found on PATH. Install the runtime in this "
         "Python environment with: python -m pip install "
-        "'rewind-ai-runtime>=0.2.1', then ensure its scripts directory is on PATH."
+        "'rewind-ai-runtime', then ensure its scripts directory is on PATH."
     )
 
 
