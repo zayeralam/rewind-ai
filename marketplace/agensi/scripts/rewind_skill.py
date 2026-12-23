@@ -155,7 +155,11 @@ def command_replay(args: argparse.Namespace) -> int:
         json.loads(args.override)
     except json.JSONDecodeError as error:
         raise SkillError("--override must contain valid JSON: " + str(error)) from error
-    command = validate_replay_command(args.cmd)
+    try:
+        command = shlex.split(args.cmd, posix=True)
+    except ValueError as error:
+        raise SkillError("--cmd has invalid quoting: " + str(error)) from error
+    command = validate_replay_command(command)
     cli_command = [
         "replay",
         args.run_id,
@@ -172,7 +176,11 @@ def command_replay(args: argparse.Namespace) -> int:
 def command_ci(args: argparse.Namespace) -> int:
     if not args.baseline.strip():
         raise SkillError("--baseline cannot be empty.")
-    command = validate_replay_command(args.cmd)
+    try:
+        command = shlex.split(args.cmd, posix=True)
+    except ValueError as error:
+        raise SkillError("--cmd has invalid quoting: " + str(error)) from error
+    command = validate_replay_command(command)
     cli_command = ["ci", "--baseline", args.baseline, "--cmd", quote_replay_command(command)]
     if args.max_latency_ms is not None:
         cli_command.extend(["--max-latency-ms", str(args.max_latency_ms)])
@@ -217,13 +225,13 @@ def build_parser() -> argparse.ArgumentParser:
     replay.add_argument("run_id")
     replay.add_argument("--fork-step", type=int, required=True)
     replay.add_argument("--override", required=True, help="JSON payload for the fork step.")
-    replay.add_argument("--cmd", nargs="+", required=True, help="Agent command and arguments.")
+    replay.add_argument("--cmd", required=True, help="Agent command as one quoted string, e.g. \"python agent.py --flag value\".")
     add_database_argument(replay)
     replay.set_defaults(handler=command_replay)
 
     ci = subparsers.add_parser("ci", help="Run a local baseline regression check.")
     ci.add_argument("--baseline", required=True)
-    ci.add_argument("--cmd", nargs="+", required=True, help="Agent command and arguments.")
+    ci.add_argument("--cmd", required=True, help="Agent command as one quoted string, e.g. \"python agent.py --flag value\".")
     ci.add_argument("--max-latency-ms", type=float)
     ci.add_argument("--strict-tools", action="store_true")
     add_database_argument(ci)
