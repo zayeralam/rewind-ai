@@ -1,1 +1,1 @@
-rewind-ai-runtime>=0.2.1
+rewind-ai-runtime
