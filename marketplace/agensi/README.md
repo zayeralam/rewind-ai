@@ -37,13 +37,13 @@ python scripts/rewind_skill.py inspect RUN_ID
 Fork a run with a corrected JSON payload:
 
 ```bash
-python scripts/rewind_skill.py replay RUN_ID --fork-step 1 --override '{"action":"search_docs","query":"corrected query"}' --cmd "python path/to/agent.py"
+python scripts/rewind_skill.py replay RUN_ID --fork-step 1 --override '{"action":"search_docs","query":"corrected query"}' --cmd python path/to/agent.py
 ```
 
 Run a regression check:
 
 ```bash
-python scripts/rewind_skill.py ci --baseline RUN_ID --cmd "python path/to/agent.py" --strict-tools
+python scripts/rewind_skill.py ci --baseline RUN_ID --strict-tools --cmd python path/to/agent.py
 ```
 
 ## Important limitations
