@@ -54,15 +54,15 @@ python scripts/rewind_skill.py inspect RUN_ID
 A replay uses the recorded run ID and a fork step. The override must be valid JSON:
 
 ```bash
-python scripts/rewind_skill.py replay RUN_ID --fork-step 1 --override '{"action":"search_docs","query":"corrected query"}' --cmd "python path/to/agent.py"
+python scripts/rewind_skill.py replay RUN_ID --fork-step 1 --override '{"action":"search_docs","query":"corrected query"}' --cmd python path/to/agent.py
 ```
 
-The helper rejects shell metacharacters in the replay command and passes a quoted command string to the Rewind CLI. Replay executes the supplied agent command. Only replay code and data from a project you trust.
+The helper rejects shell metacharacters in the replay command, preserves each command argument (including Windows paths), and passes a safely quoted command string to the Rewind CLI. Put --db before --cmd if selecting a custom database. Replay executes the supplied agent command. Only replay code and data from a project you trust.
 
 ### Run a regression check
 
 ```bash
-python scripts/rewind_skill.py ci --baseline RUN_ID --cmd "python path/to/agent.py" --strict-tools
+python scripts/rewind_skill.py ci --baseline RUN_ID --strict-tools --cmd python path/to/agent.py
 ```
 
 The CLI reports command status, whether a replay trace was recorded, guardrail violations, optional strict tool-trajectory comparison, and replay overhead.
