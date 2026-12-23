@@ -25,6 +25,32 @@ class ReplayCommandTests(unittest.TestCase):
             'python "folder/a\\"b.py"',
         )
 
+    def test_preserves_windows_paths_and_agent_flags(self):
+        args = rewind_skill.build_parser().parse_args(
+            [
+                "replay",
+                "run-123",
+                "--fork-step",
+                "2",
+                "--override",
+                '{"ok":true}',
+                "--cmd",
+                "python",
+                r"C:\Users\Developer\agent folder\agent.py",
+                "--model",
+                "local-test",
+            ]
+        )
+        self.assertEqual(
+            args.cmd,
+            [
+                "python",
+                r"C:\Users\Developer\agent folder\agent.py",
+                "--model",
+                "local-test",
+            ],
+        )
+
     def test_rejects_shell_operators(self):
         for value in ("agent.py;whoami", "$(whoami)", "a|b", "a&&b"):
             with self.subTest(value=value):
@@ -34,20 +60,6 @@ class ReplayCommandTests(unittest.TestCase):
     def test_rejects_control_characters(self):
         with self.assertRaises(rewind_skill.SkillError):
             rewind_skill.quote_replay_command(["python", "agent.py\nwhoami"])
-
-    def test_splits_command_with_flags_and_quoted_paths(self):
-        parsed = rewind_skill.shlex.split(
-            'python "agent folder/agent.py" --model local-test',
-            posix=True,
-        )
-        self.assertEqual(
-            parsed,
-            ["python", "agent folder/agent.py", "--model", "local-test"],
-        )
-
-    def test_rejects_unterminated_command_quotes(self):
-        with self.assertRaises(ValueError):
-            rewind_skill.shlex.split('python "unterminated', posix=True)
 
 
 if __name__ == "__main__":
