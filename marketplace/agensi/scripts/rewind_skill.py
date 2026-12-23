@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -155,10 +154,9 @@ def command_replay(args: argparse.Namespace) -> int:
         json.loads(args.override)
     except json.JSONDecodeError as error:
         raise SkillError("--override must contain valid JSON: " + str(error)) from error
-    try:
-        command = shlex.split(args.cmd, posix=True)
-    except ValueError as error:
-        raise SkillError("--cmd has invalid quoting: " + str(error)) from error
+    command = list(args.cmd)
+    if command and command[0] == "--":
+        command = command[1:]
     command = validate_replay_command(command)
     cli_command = [
         "replay",
@@ -176,10 +174,9 @@ def command_replay(args: argparse.Namespace) -> int:
 def command_ci(args: argparse.Namespace) -> int:
     if not args.baseline.strip():
         raise SkillError("--baseline cannot be empty.")
-    try:
-        command = shlex.split(args.cmd, posix=True)
-    except ValueError as error:
-        raise SkillError("--cmd has invalid quoting: " + str(error)) from error
+    command = list(args.cmd)
+    if command and command[0] == "--":
+        command = command[1:]
     command = validate_replay_command(command)
     cli_command = ["ci", "--baseline", args.baseline, "--cmd", quote_replay_command(command)]
     if args.max_latency_ms is not None:
@@ -225,13 +222,13 @@ def build_parser() -> argparse.ArgumentParser:
     replay.add_argument("run_id")
     replay.add_argument("--fork-step", type=int, required=True)
     replay.add_argument("--override", required=True, help="JSON payload for the fork step.")
-    replay.add_argument("--cmd", required=True, help="Agent command as one quoted string, e.g. \"python agent.py --flag value\".")
+    replay.add_argument("--cmd", nargs=argparse.REMAINDER, required=True, help="Agent command and arguments; this must be the final option.")
     add_database_argument(replay)
     replay.set_defaults(handler=command_replay)
 
     ci = subparsers.add_parser("ci", help="Run a local baseline regression check.")
     ci.add_argument("--baseline", required=True)
-    ci.add_argument("--cmd", required=True, help="Agent command as one quoted string, e.g. \"python agent.py --flag value\".")
+    ci.add_argument("--cmd", nargs=argparse.REMAINDER, required=True, help="Agent command and arguments; this must be the final option.")
     ci.add_argument("--max-latency-ms", type=float)
     ci.add_argument("--strict-tools", action="store_true")
     add_database_argument(ci)
