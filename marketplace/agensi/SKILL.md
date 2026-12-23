@@ -11,7 +11,7 @@ Rewind AI is a local time-travel debugger for Python AI agents. It records suppo
 
 - Python 3.8 or newer.
 - The Rewind AI runtime and its `rewind` CLI, installed in the same Python environment used for the agent:
-  `python -m pip install "rewind-ai-runtime>=0.2.1"`
+  `python -m pip install "rewind-ai-runtime"`
 - The agent's provider SDK, if it uses one. For example, install `openai` or `anthropic` as appropriate.
 - A local writable directory for the SQLite database.
 
@@ -54,7 +54,7 @@ python scripts/rewind_skill.py inspect RUN_ID
 A replay uses the recorded run ID and a fork step. The override must be valid JSON:
 
 ```bash
-python scripts/rewind_skill.py replay RUN_ID --fork-step 1 --override '{"action":"search_docs","query":"corrected query"}' --cmd python path/to/agent.py
+python scripts/rewind_skill.py replay RUN_ID --fork-step 1 --override '{"action":"search_docs","query":"corrected query"}' --cmd "python path/to/agent.py"
 ```
 
 The helper rejects shell metacharacters in the replay command and passes a quoted command string to the Rewind CLI. Replay executes the supplied agent command. Only replay code and data from a project you trust.
@@ -62,7 +62,7 @@ The helper rejects shell metacharacters in the replay command and passes a quote
 ### Run a regression check
 
 ```bash
-python scripts/rewind_skill.py ci --baseline RUN_ID --cmd python path/to/agent.py --strict-tools
+python scripts/rewind_skill.py ci --baseline RUN_ID --cmd "python path/to/agent.py" --strict-tools
 ```
 
 The CLI reports command status, whether a replay trace was recorded, guardrail violations, optional strict tool-trajectory comparison, and replay overhead.
