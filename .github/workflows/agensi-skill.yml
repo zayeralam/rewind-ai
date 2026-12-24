@@ -1,0 +1,90 @@
+name: Agensi skill package
+
+on:
+  push:
+    branches:
+      - marketplace/agensi-skill-v1
+    paths:
+      - "marketplace/agensi/**"
+      - ".github/workflows/agensi-skill.yml"
+  pull_request:
+    paths:
+      - "marketplace/agensi/**"
+      - ".github/workflows/agensi-skill.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+        python-version:
+          - "3.11"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run skill helper tests
+        run: python -m unittest discover -s marketplace/agensi/tests -v
+
+      - name: Check helper syntax
+        run: python -m py_compile marketplace/agensi/scripts/rewind_skill.py
+
+  package:
+    name: Build Agensi ZIP
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build and validate ZIP
+        shell: python
+        run: |
+          import pathlib
+          import zipfile
+
+          package = pathlib.Path("marketplace/agensi")
+          output = pathlib.Path("rewind-ai-agensi-skill.zip")
+          files = [
+              package / "SKILL.md",
+              package / "README.md",
+              package / "requirements.txt",
+              package / "scripts" / "rewind_skill.py",
+          ]
+
+          missing = [str(path) for path in files if not path.is_file()]
+          if missing:
+              raise SystemExit("Missing package files: " + ", ".join(missing))
+
+          with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+              for path in files:
+                  archive.write(path, path.relative_to(package).as_posix())
+
+          size = output.stat().st_size
+          limit = 50 * 1024 * 1024
+          print(f"Created {output} ({size:,} bytes)")
+          if size > limit:
+              raise SystemExit(f"ZIP exceeds Agensi's 50 MB limit: {size:,} bytes")
+
+      - name: Upload marketplace ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: rewind-ai-agensi-skill
+          path: rewind-ai-agensi-skill.zip
+          if-no-files-found: error
+          retention-days: 30
