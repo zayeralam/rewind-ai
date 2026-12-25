@@ -13,6 +13,28 @@ pub struct GuardrailPolicy {
 }
 
 impl GuardrailPolicy {
+    pub fn evaluate_mcp_tool_call(
+        &self,
+        tool_name: &str,
+        arguments_json: &str,
+    ) -> Result<(), RewindError> {
+        let arguments: Value = serde_json::from_str(arguments_json)?;
+        if !arguments.is_object() {
+            return Err(RewindError::GuardrailDenied(
+                "MCP tool arguments must be a JSON object".to_owned(),
+            ));
+        }
+        if contains_sensitive_path(&arguments, None) {
+            return Err(RewindError::GuardrailDenied(
+                "access to environment or secret files is not allowed".to_owned(),
+            ));
+        }
+        let wrapped_arguments = serde_json::json!({ "mcp_arguments": arguments }).to_string();
+        let mut policy = self.clone();
+        policy.max_budget_usd = f64::MAX;
+        policy.evaluate_tool_call(tool_name, &wrapped_arguments, 0.0)
+    }
+
     pub fn evaluate_tool_call(
         &self,
         tool_name: &str,
@@ -53,6 +75,28 @@ impl GuardrailPolicy {
         }
         check_paths(&arguments, None, &self.allowed_paths)?;
         Ok(())
+    }
+}
+
+fn contains_sensitive_path(value: &Value, key: Option<&str>) -> bool {
+    match value {
+        Value::Object(object) => object
+            .iter()
+            .any(|(child_key, child)| contains_sensitive_path(child, Some(child_key))),
+        Value::Array(values) => values
+            .iter()
+            .any(|child| contains_sensitive_path(child, key)),
+        Value::String(path) if key.is_some_and(is_path_key) => {
+            path.replace('\\', "/").split('/').any(|component| {
+                let component = component.to_ascii_lowercase();
+                component == ".env"
+                    || component.starts_with(".env.")
+                    || component == "secret"
+                    || component == "secrets"
+                    || component == "credentials"
+            })
+        }
+        _ => false,
     }
 }
 
@@ -396,6 +440,23 @@ mod tests {
         assert!(policy
             .evaluate_tool_call("read_file", r#"{"path":"/workspace-other/data.txt"}"#, 0.0)
             .is_err());
+    }
+
+    #[test]
+    fn mcp_guardrails_reject_traversal_commands_and_secret_paths() {
+        let policy = GuardrailPolicy::default();
+        assert!(policy
+            .evaluate_mcp_tool_call("read_file", r#"{"path":"../outside.txt"}"#)
+            .is_err());
+        assert!(policy
+            .evaluate_mcp_tool_call("read_file", r#"{"path":"/workspace/.env.local"}"#)
+            .is_err());
+        assert!(policy
+            .evaluate_mcp_tool_call("shell", r#"{"command":"rm -rf /"}"#)
+            .is_err());
+        assert!(policy
+            .evaluate_mcp_tool_call("read_file", r#"{"path":"/workspace/readme.md"}"#)
+            .is_ok());
     }
 
     #[test]

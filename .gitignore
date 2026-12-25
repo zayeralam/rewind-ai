@@ -33,3 +33,6 @@ __pycache__/
 .venv/
 *.pyd
 *.so
+
+# Local VS Code settings
+.vscode/

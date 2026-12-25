@@ -13,6 +13,9 @@ use std::path::Path;
 use std::process::{Command, ExitCode, ExitStatus};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod export_pytest;
+mod mcp;
+
 const DEFAULT_MAX_LATENCY_MS: f64 = 0.5;
 
 #[derive(Debug, Parser)]
@@ -69,6 +72,26 @@ enum Commands {
         /// Require the recorded tool-call sequence and arguments to match.
         #[arg(long)]
         strict_tools: bool,
+    },
+    /// Proxy MCP stdio traffic with recording, guardrails, and replay.
+    Mcp {
+        /// Replay a recorded MCP session without starting the server.
+        #[arg(long)]
+        replay: Option<String>,
+        /// Override a recorded step using a step index and JSON result value.
+        #[arg(long, num_args = 2, value_names = ["STEP", "JSON"])]
+        override_step: Option<Vec<String>>,
+        /// MCP server command and arguments, after `--`.
+        #[arg(required = true, num_args = 1.., trailing_var_arg = true, allow_hyphen_values = true)]
+        command: Vec<OsString>,
+    },
+    /// Export a recorded run as a deterministic pytest cassette.
+    ExportPytest {
+        /// Run identifier to export.
+        run_id: String,
+        /// Destination Python test file.
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
     },
 }
 
@@ -265,6 +288,42 @@ fn run(cli: Cli) -> Result<Option<ExitCode>, Box<dyn Error>> {
             } else {
                 ExitCode::from(1)
             }));
+        }
+        Commands::Mcp {
+            replay,
+            override_step,
+            command,
+        } => {
+            let parsed_override = override_step
+                .map(|values| {
+                    let step = values[0].parse::<u64>()?;
+                    let payload = parse_override_json(&values[1])?;
+                    Ok::<_, Box<dyn Error>>((step, payload))
+                })
+                .transpose()?;
+            let status = mcp::run(
+                database_path()?,
+                replay.as_deref(),
+                parsed_override,
+                command,
+            )?;
+            return Ok(Some(status));
+        }
+        Commands::ExportPytest { run_id, out } => {
+            let store = open_store()?;
+            let events = store.get_run_events(&run_id)?;
+            if events.is_empty() {
+                return Err(format!("run has no recorded events: {run_id}").into());
+            }
+            let output_path = out.unwrap_or_else(|| {
+                std::path::PathBuf::from(format!("tests/test_rewind_{run_id}.py"))
+            });
+            export_pytest::write(&output_path, &run_id, &events)?;
+            eprintln!(
+                "Exported {} recorded step(s) to {}",
+                events.len(),
+                output_path.display()
+            );
         }
     }
     Ok(None)
