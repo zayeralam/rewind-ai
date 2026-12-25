@@ -3,8 +3,9 @@ use rewind_core::models::{RunId, StepHash, StepIndex, StepKind, TraceEvent};
 use rewind_core::wal::WalStore;
 use std::env;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 struct TestArea(PathBuf);
@@ -39,6 +40,22 @@ fn sdk_path() -> PathBuf {
         .parent()
         .expect("CLI manifest should be in the workspace")
         .join("sdk-python")
+}
+
+fn python_command() -> Option<Vec<String>> {
+    for (program, prefix) in [("python", vec![]), ("python3", vec![]), ("py", vec!["-3"])] {
+        if Command::new(program)
+            .args(&prefix)
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+        {
+            let mut command = vec![program.to_owned()];
+            command.extend(prefix.into_iter().map(str::to_owned));
+            return Some(command);
+        }
+    }
+    None
 }
 
 fn setup_mock_openai(directory: &Path) {
@@ -276,4 +293,174 @@ fn ci_strict_tools_rejects_a_different_tool_trajectory() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("Strict tools"));
     assert!(stdout.contains("CI REGRESSION"));
+}
+
+#[test]
+fn mcp_proxy_guards_records_replays_and_exports_with_python_echo_server() {
+    let Some(python) = python_command() else {
+        eprintln!("skipping MCP integration test: Python executable is unavailable");
+        return;
+    };
+    let area = TestArea::new();
+    let database_path = area.path().join("mcp.sqlite3");
+    let side_effects = area.path().join("server-requests.jsonl");
+    let server = r#"
+import json, sys
+with open(sys.argv[1], "a", encoding="utf-8") as log:
+    for line in sys.stdin:
+        request = json.loads(line)
+        log.write(json.dumps(request) + "\n")
+        log.flush()
+        print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": {"echo": request["params"]}}), flush=True)
+"#;
+    let input = concat!(
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"README.md\"}}}\n",
+        "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"../secrets.txt\"}}}\n"
+    );
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rewind"));
+    command
+        .args(["mcp", "--"])
+        .args(&python)
+        .args(["-u", "-c", server])
+        .arg(&side_effects)
+        .env("REWIND_AI_DB", &database_path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command.spawn().expect("rewind mcp should start");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .expect("requests should be sent to proxy");
+    let output = child.wait_with_output().expect("MCP proxy should finish");
+    assert!(
+        output.status.success(),
+        "MCP proxy failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).expect("proxy output should be UTF-8");
+    let responses: Vec<serde_json::Value> = stdout
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("stdout must contain JSON-RPC only"))
+        .collect();
+    assert_eq!(responses.len(), 2);
+    let safe_response = responses
+        .iter()
+        .find(|response| response["id"] == 1)
+        .unwrap();
+    let blocked_response = responses
+        .iter()
+        .find(|response| response["id"] == 2)
+        .unwrap();
+    assert_eq!(safe_response["result"]["echo"]["name"], "read_file");
+    assert_eq!(blocked_response["error"]["code"], -32000);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let run_id = stderr
+        .lines()
+        .find_map(|line| line.strip_prefix("[rewind-ai] Recording MCP session: "))
+        .expect("session id should be printed to stderr")
+        .to_owned();
+    let logged = fs::read_to_string(&side_effects).expect("server side-effect log should exist");
+    assert_eq!(logged.lines().count(), 1, "blocked request reached server");
+
+    let store = WalStore::open(&database_path).expect("recording WAL should open");
+    let events = store
+        .get_run_events(&run_id)
+        .expect("MCP events should be queryable");
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| event.kind == StepKind::ToolCall)
+            .count(),
+        2
+    );
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| event.kind == StepKind::ToolResult)
+            .count(),
+        2
+    );
+    assert_eq!(
+        events
+            .iter()
+            .filter(|event| event.kind == StepKind::GuardrailBlock)
+            .count(),
+        1
+    );
+
+    let mut replay = Command::new(env!("CARGO_BIN_EXE_rewind"));
+    replay
+        .args([
+            "mcp",
+            "--replay",
+            &run_id,
+            "--override-step",
+            "0",
+            r#"{"overridden":true}"#,
+            "--",
+            "this-server-must-not-start",
+        ])
+        .env("REWIND_AI_DB", &database_path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut replay = replay.spawn().expect("rewind mcp replay should start");
+    replay
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .expect("requests should be sent to replay");
+    let replay_output = replay.wait_with_output().expect("replay should finish");
+    assert!(
+        replay_output.status.success(),
+        "MCP replay failed: {}",
+        String::from_utf8_lossy(&replay_output.stderr)
+    );
+    let replay_responses: Vec<serde_json::Value> = String::from_utf8(replay_output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    for expected in &responses {
+        let actual = replay_responses
+            .iter()
+            .find(|response| response["id"] == expected["id"])
+            .unwrap();
+        if expected["id"] == 1 {
+            assert_eq!(actual["result"], serde_json::json!({ "overridden": true }));
+        } else {
+            assert_eq!(actual, expected);
+        }
+    }
+
+    let export_path = area.path().join("generated_test.py");
+    let export = Command::new(env!("CARGO_BIN_EXE_rewind"))
+        .args(["export-pytest", &run_id, "--out"])
+        .arg(&export_path)
+        .env("REWIND_AI_DB", &database_path)
+        .output()
+        .expect("pytest export should start");
+    assert!(
+        export.status.success(),
+        "pytest export failed: {}",
+        String::from_utf8_lossy(&export.stderr)
+    );
+    let generated = fs::read_to_string(export_path).expect("pytest cassette should exist");
+    assert!(generated.contains("CASSETTE = json.loads"));
+    assert!(generated.contains("test_recorded_run_has_no_guardrail_violations"));
+    assert!(generated.contains("tools/call"));
+
+    let exit_status = Command::new(env!("CARGO_BIN_EXE_rewind"))
+        .args(["mcp", "--", &python[0]])
+        .args(&python[1..])
+        .args(["-c", "raise SystemExit(7)"])
+        .env("REWIND_AI_DB", &database_path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("MCP child exit-code check should start");
+    assert_eq!(exit_status.status.code(), Some(7));
 }
