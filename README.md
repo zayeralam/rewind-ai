@@ -95,3 +95,5 @@ exceeds `--max-latency-ms` (0.5 ms by default).
 * [x] **v0.1.1 (Live on PyPI):** Rust + PyO3 core engine, local SQLite WAL event sourcing, deterministic step forking CLI, and sub-millisecond guardrails.
 * [x] **v0.2.0:** Zero-code OpenAI/Anthropic interception with `rewind run`, local WAL regression checks with `rewind ci`, and deterministic replay coverage.
 * [ ] **Cloud Platform (In Development):** Team trace sharing, production incident replay hooks, and SOC2-compliant audit trails for enterprise AI teams.
+
+
