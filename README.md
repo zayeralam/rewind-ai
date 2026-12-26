@@ -1,4 +1,5 @@
 <div align="center">
+  <img src="assets/brand/rewind-ai-logo.png" alt="Rewind AI Logo" width="180" />
   <h1>⏪ rewind-ai</h1>
   <p><strong>Time-Travel Debugger & Sub-Millisecond Guardrail Runtime for AI Agents</strong></p>
   <p><em>Rewind and fork failed LLM agent runs locally in &lt;0.5ms without re-billing API tokens.</em></p>
