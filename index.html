@@ -53,7 +53,7 @@
     .site-header { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--line); background: rgba(9, 9, 11, .88); backdrop-filter: blur(16px); }
     .nav { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
     .brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 15px; font-weight: 650; letter-spacing: -.045em; }
-    <img class="brand-mark" src="assets/brand/rewind-ai-logo.png" alt="Rewind AI logo">
+    .brand-mark { width: 25px; height: 25px; display: grid; place-items: center; border: 1px solid rgba(59, 130, 246, .4); border-radius: 7px; color: #8db9ff; background: var(--blue-soft); font: 600 14px var(--mono); }
     .version { margin-left: 2px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font: 10px var(--mono); letter-spacing: 0; }
     .nav-links { display: flex; align-items: center; gap: 25px; color: var(--muted); font-size: 12px; }
     .nav-links a, .footer a { transition: color .18s ease; }
@@ -251,7 +251,7 @@
   <header class="site-header">
     <nav class="nav wrap" aria-label="Main navigation">
       <a class="brand" href="#" aria-label="rewind-ai home">
-        <span class="brand-mark" aria-hidden="true">↶</span>
+        <img class="brand-mark" src="assets/brand/rewind-ai-logo.png" alt="Rewind AI logo">
         <span>rewind-ai</span>
         <span class="version">v0.2.1</span>
       </a>
